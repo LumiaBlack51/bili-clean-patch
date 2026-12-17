@@ -109,6 +109,26 @@ public final class AirbornePlaybackTest extends Instrumentation {
         if (!markerVisible()) { tapPlayer(); SystemClock.sleep(600); }
         check(markerVisible(), "Details entry missing while native controls shown");
     }
+    // Pausing may already have revealed the controls. Blindly tapping the
+    // center in that state hides the very button this test needs to click.
+    private void enterFullscreen() {
+        boolean[] clicked = {false};
+        for (int attempt = 0; attempt < 3 && !clicked[0]; attempt++) {
+            for (int poll = 0; poll < 10 && !clicked[0]; poll++) {
+                runOnMainSync(() -> {
+                    View expand = findId(activity.getWindow().getDecorView(), "gemini_halfscreen_expand");
+                    if (expand != null && expand.isEnabled()) clicked[0] = expand.performClick();
+                });
+                if (poll == 0 && !clicked[0]) tapPlayer();
+                if (!clicked[0]) SystemClock.sleep(180);
+            }
+        }
+        check(clicked[0], "Native fullscreen control missing");
+        long deadline = SystemClock.uptimeMillis() + 5000;
+        while (activity.getResources().getConfiguration().orientation !=
+               android.content.res.Configuration.ORIENTATION_LANDSCAPE && SystemClock.uptimeMillis() < deadline)
+            SystemClock.sleep(100);
+    }
     private void quietOverlay(String orientation) throws Exception {
         seek(20000); control("start"); SystemClock.sleep(6500);
         check(!markerVisible(), orientation + " details entry obscures playback");
@@ -211,10 +231,15 @@ public final class AirbornePlaybackTest extends Instrumentation {
             inside(); assertInside("once allows rewind after first skip");
             mode("MANUAL"); inside(); assertInside("manual waits for click");
             snapshot("airborne-test-manual-before");
-            runOnMainSync(() -> {
-                TextView button = findText(activity.getWindow().getDecorView(), "跳过赞助/恰饭");
-                check(button != null, "Manual skip button absent"); button.performClick();
-            });
+            boolean[] clicked = {false};
+            for (int poll = 0; poll < 10 && !clicked[0]; poll++) {
+                runOnMainSync(() -> {
+                    TextView button = findText(activity.getWindow().getDecorView(), "跳过赞助/恰饭");
+                    if (button != null) clicked[0] = button.performClick();
+                });
+                if (!clicked[0]) SystemClock.sleep(150);
+            }
+            check(clicked[0], "Manual skip button absent");
             awaitSkipped("manual button moves actual player"); snapshot("airborne-test-manual-after");
             mode("ONCE"); inside(); assertInside("once retains already handled marker");
             mode("ALWAYS"); inside(); awaitSkipped("always skips marked interval");
@@ -235,12 +260,7 @@ public final class AirbornePlaybackTest extends Instrumentation {
                 muteFixture(runtime, loader);
             }
             control("pause"); seek(20000); SystemClock.sleep(600);
-            tap(540, 400); SystemClock.sleep(500);
-            runOnMainSync(() -> {
-                View expand = findId(activity.getWindow().getDecorView(), "gemini_halfscreen_expand");
-                check(expand != null, "Native fullscreen control missing"); expand.performClick();
-            });
-            SystemClock.sleep(2500);
+            enterFullscreen();
             check(activity.getResources().getConfiguration().orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE,
                 "Native fullscreen did not enter landscape");
             quietOverlay("landscape");

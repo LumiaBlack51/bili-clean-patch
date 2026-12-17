@@ -2,7 +2,7 @@
 
 独立于 PiliPlus 的 Android 原版哔哩哔哩静态补丁项目。保留宿主界面，第一阶段实现界面广告过滤和社区广告片段自动跳过。**实验适配官方 9.12.0 (9120300)：AVD 启动、播放、设置和真实视频空降已通过；去广告通过真实宿主模型的受控测试，但线上真实广告样本、开屏和视频页覆盖尚未全面验收。不是稳定版。**
 
-仓库现已公开。[新版完整 APK：0.4.7 主动打开视频免过滤](https://github.com/LumiaBlack51/bili-clean-patch/releases/tag/v0.4.7)。0.4.0 新增的三个默认开启开关是隐藏首页横幅、屏蔽创作推广、隐藏会员购，见 [功能与验证说明](docs/content-filters.md)。手势、播放到结束和自动更新说明见 [原生播放器功能](docs/playback-controls.md)；此前播完关闭修复和真机更新结果见 [0.4.1 记录](docs/release-0.4.1.md)。加密签名备份保留在 [0.1.0 发布页](https://github.com/LumiaBlack51/bili-clean-patch/releases/tag/v0.1.0-avd-preview)。
+仓库现已公开。[新版完整 APK：0.4.9 空降源自动切换](https://github.com/LumiaBlack51/bili-clean-patch/releases/tag/v0.4.9)。0.4.0 新增的三个默认开启开关是隐藏首页横幅、屏蔽创作推广、隐藏会员购，见 [功能与验证说明](docs/content-filters.md)。手势、播放到结束和自动更新说明见 [原生播放器功能](docs/playback-controls.md)；此前播完关闭修复和真机更新结果见 [0.4.1 记录](docs/release-0.4.1.md)。加密签名备份保留在 [0.1.0 发布页](https://github.com/LumiaBlack51/bili-clean-patch/releases/tag/v0.1.0-avd-preview)。
 
 0.4.0 同时包含此前本地 0.3.1 的首页播放器迁移手势修复和新版共用定时关闭菜单，见 [修复与验证说明](docs/playback-handoff-fix.md)。
 
@@ -15,6 +15,8 @@
 **0.4.5** 将双击快进/后退的底部提示替换为播放器左右侧半透明弧面、方向箭头和累计秒数动画，同方向连续双击显示 10、20、30、40 秒；每次有效跳转增加一次短促系统触感。沿用默认关闭的「YouTube 风格手势」开关，尊重系统触感设置。最终 APK 通过 AVD 67 项播放器检查、25 项开屏回归，以及小米 13 Pro / Android 16 的横竖屏双向跳转、累计动画和系统触感验证，详见 [测试记录](docs/test-record.md#045-双击跳转动画与触感2026-10-05)。
 
 ## 当前实现
+
+**0.4.9** 新增空降主备源和手动选源，原地址仍可手动选择。无需登录或大会员，沿用原有分类、手势和过滤偏好。仍基于 9.12.0。见 [选源说明与播放复查](docs/airborne-sources.md)。
 
 **0.4.7** 为主动打开的竖屏视频增加页面内放行：按进入参数中的 AV/BV 编号保留该视频，即使命中推广、小火箭、购物袋、课程或未解锁充电规则；后续滑动推荐仍正常过滤，退出播放页面后撤销放行。无需新增开关，也不会改变宿主的解锁权限。实现与 AVD 验证见 [说明](docs/manual-story-entry.md)。
 
