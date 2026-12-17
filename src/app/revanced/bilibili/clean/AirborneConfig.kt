@@ -20,7 +20,15 @@ object AirborneConfig {
         Category("music_offtopic", "音乐：非音乐部分", 0xffff9900.toInt()))
     val labels = arrayOf("总是跳过", "跳过一次（允许回看）", "手动跳过", "仅显示", "禁用")
     fun category(key: String) = categories.firstOrNull { it.key == key }
-    private fun prefs(context: Context) = context.getSharedPreferences("clean_airborne_categories", Context.MODE_PRIVATE)
+    // The host settings Activity redirects preference access. The player and
+    // both dialogs must use the same application store, including after restart.
+    private fun prefs(context: Context) =
+        context.applicationContext.getSharedPreferences("clean_airborne_categories", Context.MODE_PRIVATE)
+
+    fun source(context: Context) = AirborneSources.normalize(prefs(context).getString("source", null))
+    fun saveSource(context: Context, source: String) {
+        prefs(context).edit().putString("source", AirborneSources.normalize(source)).apply()
+    }
     fun mode(context: Context, category: String): SkipEngine.Mode {
         val fallback = if (category == "sponsor" && Settings.CleanAutoSkip()) SkipEngine.Mode.ONCE else SkipEngine.Mode.SHOW
         return runCatching { SkipEngine.Mode.valueOf(prefs(context).getString(category, fallback.name)!!) }.getOrDefault(fallback)

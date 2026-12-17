@@ -30,7 +30,7 @@ object CleanRuntime {
     private var activity = WeakReference<Activity>(null)
     private var marker: TextView? = null
     private var key = ""
-    private var epoch = 0L
+    @Volatile private var epoch = 0L
     private var status = "等待视频信息"
     private var failedSeek = false
     private val ui = AirborneUi()
@@ -85,6 +85,7 @@ object CleanRuntime {
             try {
                 CleanPlayback.refresh(host, media)
                 if (!Settings.CleanAirborne()) {
+                    if (key.isNotEmpty()) { key = ""; engine.reset(); epoch++ }
                     marker?.visibility = android.view.View.GONE
                     manual?.visibility = android.view.View.GONE
                     ui.clear()
@@ -99,7 +100,8 @@ object CleanRuntime {
                     main.postDelayed(this, 250)
                     return
                 }
-                val selected = "${id.first}:${id.second}"
+                val source = AirborneConfig.source(host)
+                val selected = "${id.first}:${id.second}:$source"
                 if (key != selected && media.duration > 0) {
                     key = selected
                     failedSeek = false
@@ -107,7 +109,7 @@ object CleanRuntime {
                     val requestEpoch = ++epoch
                     ui.clear()
                     status = "读取片段标记…"
-                    fetch(id.first, id.second, generation, requestEpoch, media.duration)
+                    fetch(id.first, id.second, generation, requestEpoch, media.duration, source)
                 }
                 val position = media.currentPosition
                 val segment = engine.at(position, media.isPlaying,
@@ -129,68 +131,78 @@ object CleanRuntime {
         }
     }
 
-    private fun fetch(bvid: String, cid: Long, generation: Long, requestEpoch: Long, duration: Long) {
+    private fun fetch(bvid: String, cid: Long, generation: Long, requestEpoch: Long, duration: Long, source: String) {
         network.execute {
-            var result: List<SkipEngine.Segment> = emptyList()
-            var message: String
-            var connection: HttpURLConnection? = null
-            try {
-                connection = URL("https://www.bsbsb.top/api/skipSegments?videoID=$bvid&cid=$cid&categories=" +
-                    java.net.URLEncoder.encode(JSONArray(AirborneConfig.categories.map { it.key }).toString(), "UTF-8"))
-                    .openConnection() as HttpURLConnection
-                connection.connectTimeout = 8000
-                connection.readTimeout = 8000
-                connection.instanceFollowRedirects = false
-                connection.setRequestProperty("User-Agent", "BiliCleanPatch/0.2")
-                connection.setRequestProperty("origin", "BiliCleanPatch")
-                connection.setRequestProperty("x-ext-version", "0.2.0")
-                val code = connection.responseCode
-                if (code == 404) message = "此视频暂无片段标记"
-                else if (code != 200) message = "标记服务请求失败（HTTP $code）"
-                else {
-                    val bytes = connection.inputStream.use { stream ->
-                        val buffer = java.io.ByteArrayOutputStream()
-                        val chunk = ByteArray(8192)
-                        while (true) {
-                            val n = stream.read(chunk)
-                            if (n < 0) break
-                            require(buffer.size() + n <= 1024 * 1024) { "response too large" }
-                            buffer.write(chunk, 0, n)
-                        }
-                        buffer.toByteArray()
-                    }
-                    val data = JSONArray(String(bytes, Charsets.UTF_8))
-                    result = (0 until data.length()).mapNotNull { i ->
-                        val item = data.getJSONObject(i)
-                        val range = item.optJSONArray("segment") ?: return@mapNotNull null
-                        if (item.optString("cid") != cid.toString() ||
-                            AirborneConfig.category(item.optString("category")) == null ||
-                            item.optString("actionType") !in setOf("skip", "full", "poi", "mute") || range.length() != 2)
-                            return@mapNotNull null
-                        val start = range.optDouble(0)
-                        val end = range.optDouble(1)
-                        val videoDuration = item.optDouble("videoDuration")
-                        val action = item.optString("actionType")
-                        if (!start.isFinite() || !end.isFinite() || start < 0 || end < start ||
-                            (end == start && action !in setOf("full", "poi")) ||
-                            end * 1000 > duration || !videoDuration.isFinite() || videoDuration < 0 ||
-                            (videoDuration != 0.0 && kotlin.math.abs(videoDuration * 1000 - duration) > 3000)) return@mapNotNull null
-                        val uuid = item.optString("UUID")
-                        if (uuid.isEmpty()) null else SkipEngine.Segment(uuid,
-                            (start * 1000).toLong(), (end * 1000).toLong(), item.optString("category"), action)
-                    }
-                    message = if (result.isEmpty()) "此视频暂无匹配的片段标记" else "${result.size} 个片段标记"
-                }
+            val reply = try {
+                AirborneSources.query(source, { requestEpoch == epoch }) { host ->
+                    readSegments(host, bvid, cid, duration)
+                } ?: return@execute
             } catch (e: Exception) {
-                message = "标记读取失败，正常播放不受影响"
                 Log.w("BiliClean", "fetch-failed type=${e.javaClass.simpleName}")
-            } finally { connection?.disconnect() }
+                null
+            }
             main.post {
+                val result = reply?.segments.orEmpty()
                 if (requestEpoch == epoch && engine.load(generation, result, duration)) {
-                    status = message
-                    Log.i("BiliClean", "markers video=$bvid:$cid count=${result.size} status=$message")
+                    status = when {
+                        reply == null -> "标记读取失败，正常播放不受影响"
+                        result.isEmpty() -> "此视频暂无匹配的片段标记"
+                        else -> "${result.size} 个片段标记 · ${reply.host}"
+                    }
+                    Log.i("BiliClean", "markers video=$bvid:$cid count=${result.size} status=$status")
                 }
             }
+        }
+    }
+
+    private fun readSegments(host: String, bvid: String, cid: Long, duration: Long): List<SkipEngine.Segment> {
+        val categories = java.net.URLEncoder.encode(JSONArray(AirborneConfig.categories.map { it.key }).toString(), "UTF-8")
+        val connection = URL("https://$host/api/skipSegments?videoID=$bvid&cid=$cid&categories=$categories")
+            .openConnection() as HttpURLConnection
+        try {
+            connection.connectTimeout = 3500
+            connection.readTimeout = 4500
+            connection.instanceFollowRedirects = false
+            connection.setRequestProperty("User-Agent", "BiliCleanPatch/${CleanUpdate.VERSION}")
+            connection.setRequestProperty("origin", "BiliCleanPatch")
+            connection.setRequestProperty("x-ext-version", CleanUpdate.VERSION)
+            val code = connection.responseCode
+            if (code == 404) return emptyList()
+            check(code == 200) { "HTTP $code" }
+            val bytes = connection.inputStream.use { stream ->
+                val buffer = java.io.ByteArrayOutputStream()
+                val chunk = ByteArray(8192)
+                while (true) {
+                    val n = stream.read(chunk)
+                    if (n < 0) break
+                    require(buffer.size() + n <= 1024 * 1024) { "response too large" }
+                    buffer.write(chunk, 0, n)
+                }
+                buffer.toByteArray()
+            }
+            val data = JSONArray(String(bytes, Charsets.UTF_8))
+            val result = (0 until data.length()).mapNotNull { i ->
+                val item = data.optJSONObject(i) ?: return@mapNotNull null
+                val range = item.optJSONArray("segment") ?: return@mapNotNull null
+                if (item.optString("cid") != cid.toString() ||
+                    AirborneConfig.category(item.optString("category")) == null ||
+                    item.optString("actionType") !in setOf("skip", "full", "poi", "mute") || range.length() != 2)
+                    return@mapNotNull null
+                val start = range.optDouble(0)
+                val end = range.optDouble(1)
+                val videoDuration = item.optDouble("videoDuration")
+                val action = item.optString("actionType")
+                if (!start.isFinite() || !end.isFinite() || start < 0 || end < start ||
+                    (end == start && action !in setOf("full", "poi")) ||
+                    end * 1000 > duration || !videoDuration.isFinite() || videoDuration < 0 ||
+                    (videoDuration != 0.0 && kotlin.math.abs(videoDuration * 1000 - duration) > 3000)) return@mapNotNull null
+                val uuid = item.opt("UUID") as? String ?: return@mapNotNull null
+                if (uuid.isBlank()) null else SkipEngine.Segment(uuid,
+                    (start * 1000).toLong(), (end * 1000).toLong(), item.optString("category"), action)
+            }
+            return result.distinctBy { it.id }
+        } finally {
+            connection.disconnect()
         }
     }
 
@@ -281,9 +293,9 @@ object CleanRuntime {
                 AirborneConfig.labels[AirborneConfig.mode(host, it.category).ordinal]
             "● ${AirborneConfig.title(it.category)}  $range\n$mode"
         }.toTypedArray()
-        val dialog = AlertDialog.Builder(host).setTitle("空降助手 · 片段详情")
+        val dialog = AlertDialog.Builder(host).setTitle(if (marks.isEmpty()) "空降助手 · 片段详情" else "空降助手 · $status")
             .setNegativeButton("关闭", null)
-            .setNeutralButton("分类行为设置") { _, _ -> AirborneConfigDialog.show(host) }
+            .setNeutralButton("空降源与分类") { _, _ -> AirborneConfigDialog.show(host) }
         if (marks.isEmpty()) dialog.setMessage(status)
         else dialog.setItems(labels) { _, index ->
             val s = marks[index]

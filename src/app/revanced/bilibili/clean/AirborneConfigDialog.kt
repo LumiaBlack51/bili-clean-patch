@@ -13,6 +13,25 @@ object AirborneConfigDialog {
     fun rows(context: Context): LinearLayout = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
         val pad = (12 * resources.displayMetrics.density).toInt()
+        val sources = listOf(AirborneSources.AUTO, AirborneSources.PRIMARY, AirborneSources.BACKUP, AirborneSources.LEGACY)
+        val names = arrayOf("自动切换", AirborneSources.PRIMARY, AirborneSources.BACKUP, "旧地址 · ${AirborneSources.LEGACY}")
+        addView(android.widget.Button(context).apply {
+            isAllCaps = false
+            fun refresh() { text = "空降源 · ${names[sources.indexOf(AirborneConfig.source(context))]}" }
+            refresh()
+            setOnClickListener {
+                AlertDialog.Builder(context).setTitle("选择空降源")
+                    .setSingleChoiceItems(names, sources.indexOf(AirborneConfig.source(context))) { dialog, which ->
+                        AirborneConfig.saveSource(context, sources[which])
+                        refresh()
+                        dialog.dismiss()
+                    }.setNegativeButton("取消", null).show()
+            }
+        })
+        addView(TextView(context).apply {
+            text = "自动模式先查 ${AirborneSources.PRIMARY}，失败或无匹配标记时改查 ${AirborneSources.BACKUP}。只查询视频编号、分集编号和分类，无需登录。选定单个地址后只查该源。"
+            textSize = 14f; setPadding(0, pad, 0, pad)
+        })
         addView(TextView(context).apply {
             text = "分类与进度条颜色\n点选每一类可设置行为，返回视频立即生效。全片标签、精彩时刻及静音标记不会自动跳过。"
             textSize = 14f; setPadding(0, pad, 0, pad)
