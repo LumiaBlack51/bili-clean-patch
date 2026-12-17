@@ -7,3 +7,4 @@
 *.p12
 *.key
 local.properties
+__pycache__/

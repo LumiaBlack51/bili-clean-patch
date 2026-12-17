@@ -1,10 +1,40 @@
+param([switch]$ExitReport)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 $sdk = if ($env:ANDROID_HOME) { $env:ANDROID_HOME } elseif ($env:ANDROID_SDK_ROOT) { $env:ANDROID_SDK_ROOT } else { Join-Path $env:LOCALAPPDATA 'Android/Sdk' }
 $bt = Join-Path $sdk 'build-tools/35.0.0'
 $android = Join-Path $sdk 'platforms/android-35/android.jar'
+function Build-TestApk([string]$out, [string]$apkName, [string]$manifest, [int]$minApi, [string[]]$sources) {
+    New-Item -ItemType Directory -Force "$out/classes", "$out/dex" | Out-Null
+    & javac -encoding UTF-8 -source 8 -target 8 -cp $android -d "$out/classes" @sources
+    if ($LASTEXITCODE) { throw 'Test compilation failed' }
+    & jar cf "$out/classes.jar" -C "$out/classes" .
+    if ($LASTEXITCODE) { throw 'Test JAR creation failed' }
+    & "$bt/d8.bat" --lib $android --min-api $minApi --output "$out/dex" "$out/classes.jar"
+    if ($LASTEXITCODE) { throw 'Test DEX failed' }
+    & "$bt/aapt2.exe" link -o "$out/tests-unsigned.apk" --manifest $manifest -I $android
+    if ($LASTEXITCODE) { throw 'Test manifest failed' }
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $zip = [IO.Compression.ZipFile]::Open("$out/tests-unsigned.apk",[IO.Compression.ZipArchiveMode]::Update)
+    try { [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip,"$out/dex/classes.dex",'classes.dex') | Out-Null } finally { $zip.Dispose() }
+    & "$bt/zipalign.exe" -f 4 "$out/tests-unsigned.apk" "$out/$apkName"
+    if ($LASTEXITCODE) { throw 'Test alignment failed' }
+    & java -cp "$bt/lib/apksigner.jar;$root/local/revanced-cli.jar" com.android.apksigner.ApkSignerTool sign --ks "$root/local/avd-test.keystore" --ks-type BKS --ks-pass pass: --key-pass pass: --ks-key-alias 'ReVanced Key' --provider-class org.bouncycastle.jce.provider.BouncyCastleProvider "$out/$apkName"
+    if ($LASTEXITCODE) { throw 'Test signing failed' }
+    & "$bt/apksigner.bat" verify "$out/$apkName"
+    if ($LASTEXITCODE) { throw 'Test signature verification failed' }
+    Write-Output "Built and verified $out/$apkName"
+}
+
+if ($ExitReport) {
+    $dir = Join-Path $root 'tests/exit-report'
+    $sources = @(Get-ChildItem "$dir/*.java" -File | ForEach-Object FullName)
+    Build-TestApk "$root/build/exit-report" 'BiliClean-crash-diagnostics.apk' "$dir/AndroidManifest.xml" 31 $sources
+    return
+}
+
 $out = Join-Path $root 'build/host-tests'
-New-Item -ItemType Directory -Force "$out/classes", "$out/dex" | Out-Null
+New-Item -ItemType Directory -Force $out | Out-Null
 $mapping = Get-Content "$root/upstream/integrations/app/build/outputs/mapping/release/mapping.txt" -Raw
 function MappingBlock([string]$name) {
     # R8 metadata comments may start at column zero; stop only at the next class header.
@@ -53,17 +83,20 @@ static final String SEGMENT_CATEGORY = "$segmentCategory";
 static final String SEGMENT_ACTION = "$segmentAction";
 }
 "@ | Set-Content "$out/GeneratedNames.java"
-& javac -encoding UTF-8 -source 8 -target 8 -cp $android -d "$out/classes" "$root/tests/android/SplashEntryTest.java" "$root/tests/android/HostModelTest.java" "$root/tests/android/ContentFilterTest.java" "$root/tests/android/PaidPromotionTest.java" "$root/tests/android/ShoppingBagTest.java" "$root/tests/android/CourseFilterTest.java" "$root/tests/android/UpowerFilterTest.java" "$root/tests/android/NavigationTest.java" "$root/tests/android/AirbornePlaybackTest.java" "$root/tests/android/PlaybackControlsTest.java" "$root/tests/android/StoryPlaybackTest.java" "$root/tests/android/ManualStoryEntryTest.java" "$root/tests/android/GlobalTimerTest.java" "$out/GeneratedNames.java"
-if ($LASTEXITCODE) { throw 'Test compilation failed' }
-& jar cf "$out/classes.jar" -C "$out/classes" .
-& "$bt/d8.bat" --lib $android --min-api 24 --output "$out/dex" "$out/classes.jar"
-if ($LASTEXITCODE) { throw 'Test DEX failed' }
-& "$bt/aapt2.exe" link -o "$out/tests-unsigned.apk" --manifest "$root/tests/android/AndroidManifest.xml" -I $android
-if ($LASTEXITCODE) { throw 'Test manifest failed' }
-Add-Type -AssemblyName System.IO.Compression.FileSystem
-$zip = [IO.Compression.ZipFile]::Open("$out/tests-unsigned.apk",[IO.Compression.ZipArchiveMode]::Update)
-try { [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip,"$out/dex/classes.dex",'classes.dex') | Out-Null } finally { $zip.Dispose() }
-& "$bt/zipalign.exe" -f 4 "$out/tests-unsigned.apk" "$out/host-tests.apk"
-& java -cp "$bt/lib/apksigner.jar;$root/local/revanced-cli.jar" com.android.apksigner.ApkSignerTool sign --ks "$root/local/avd-test.keystore" --ks-type BKS --ks-pass pass: --key-pass pass: --ks-key-alias 'ReVanced Key' --provider-class org.bouncycastle.jce.provider.BouncyCastleProvider "$out/host-tests.apk"
-if ($LASTEXITCODE) { throw 'Test signing failed' }
-Write-Output 'Built separate AVD-only controlled-fixture instrumentation. It is not included in the delivered client.'
+$sources = @(
+    "$root/tests/android/SplashEntryTest.java"
+    "$root/tests/android/HostModelTest.java"
+    "$root/tests/android/ContentFilterTest.java"
+    "$root/tests/android/PaidPromotionTest.java"
+    "$root/tests/android/ShoppingBagTest.java"
+    "$root/tests/android/CourseFilterTest.java"
+    "$root/tests/android/UpowerFilterTest.java"
+    "$root/tests/android/NavigationTest.java"
+    "$root/tests/android/AirbornePlaybackTest.java"
+    "$root/tests/android/PlaybackControlsTest.java"
+    "$root/tests/android/StoryPlaybackTest.java"
+    "$root/tests/android/ManualStoryEntryTest.java"
+    "$root/tests/android/GlobalTimerTest.java"
+    "$out/GeneratedNames.java"
+)
+Build-TestApk $out 'host-tests.apk' "$root/tests/android/AndroidManifest.xml" 24 $sources

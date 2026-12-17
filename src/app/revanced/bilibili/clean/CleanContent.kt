@@ -8,7 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.view.View
 
-/** Narrow rules for the pinned 9.12.0 models. Never search video titles/descriptions. */
+/** Narrow rules for the pinned 9.22.0 models. Never search video titles/descriptions. */
 object CleanContent {
     private const val SETTINGS_TAB = "bilibili://pegasus/promo?biliclean_settings=1"
     internal fun field(value: Any?, name: String): Any? {
@@ -127,7 +127,7 @@ object CleanContent {
     @Keep @JvmStatic fun filterTabs(items: List<*>?): List<*>? {
         if (items == null || !Settings.CleanMall()) return items
         return items.mapNotNull { item ->
-            if (item?.javaClass?.name == "tv.danmaku.bili.ui.main2.resource.x" &&
+            if (item?.javaClass?.name == "tv.danmaku.bili.ui.main2.resource.k" &&
                 (field(item, "b") == "会员购" || mallUri(field(item, "d")))) {
                 // Copy cached models: disabling the switch must be able to restore the original.
                 val copy = item.javaClass.getConstructor().newInstance()
@@ -138,16 +138,16 @@ object CleanContent {
                 set("a", "biliclean_settings"); set("b", "设置"); set("d", SETTINGS_TAB)
                 set("e", ""); set("f", ""); set("g", "biliclean_settings"); set("j", null); set("k", false)
                 val context = Utils.getContext()
-                val iconId = context.resources.getIdentifier("bcg_sidebar_settings", "drawable", context.packageName)
-                    .takeIf { it != 0 } ?: android.R.drawable.ic_menu_preferences
-                set("c", Class.forName("g90.d").getConstructor(Context::class.java, Int::class.javaPrimitiveType)
+                val iconId = context.resources.getIdentifier("biliclean_tab_settings", "drawable", context.packageName)
+                if (iconId == 0) return@mapNotNull item
+                set("c", Class.forName("hzk2").getConstructor(Context::class.java, Int::class.javaPrimitiveType)
                     .newInstance(context, iconId))
                 return@mapNotNull copy
             }
             val fields = when (item?.javaClass?.name) {
                 "tv.danmaku.bili.ui.main2.resource.MainResourceManager\$Tab" -> "name" to "uri"
-                "tv.danmaku.bili.ui.main2.resource.x", "tv.danmaku.bili.ui.main2.resource.t" -> "b" to "d"
-                "tv.danmaku.bili.ui.main2.resource.y" -> "b" to "c"
+                "tv.danmaku.bili.ui.main2.resource.k", "v3n1" -> "b" to "d"
+                "tv.danmaku.bili.ui.main2.resource.l" -> "b" to "c"
                 else -> null
             }
             if (fields == null || (field(item, fields.first) != "会员购" && !mallUri(field(item, fields.second)))) item else null

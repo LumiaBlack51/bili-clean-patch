@@ -9,7 +9,7 @@ import app.revanced.patcher.patch.annotation.Patch
 import app.revanced.patches.bilibili.video.player.fingerprints.PlayerOnPreparedFingerprint
 import app.revanced.patches.bilibili.utils.cloneMutable
 
-@Patch(name = "Clean player", compatiblePackages = [CompatiblePackage("tv.danmaku.bili", ["9.12.0"])])
+@Patch(name = "Clean player", compatiblePackages = [CompatiblePackage("tv.danmaku.bili", ["9.22.0"])])
 object CleanPlayerPatch : BytecodePatch(setOf(PlayerOnPreparedFingerprint)) {
     override fun execute(context: BytecodeContext) {
         val method = PlayerOnPreparedFingerprint.result?.mutableMethod
@@ -21,7 +21,7 @@ object CleanPlayerPatch : BytecodePatch(setOf(PlayerOnPreparedFingerprint)) {
         val runtime = "Lapp/revanced/bilibili/clean/CleanPlayback;"
         fun host(type: String, name: String) = context.findClass(type)?.mutableClass?.methods
             ?.singleOrNull { it.name == name } ?: throw PatchException("Missing pinned player API: $type $name")
-        host("Lfs1/I;", "onPlayerClockChanged").addInstructions(0,
+        host("Lgl12;", "onPlayerClockChanged").addInstructions(0,
             "invoke-static/range {p0 .. p1}, $runtime->clock(Ljava/lang/Object;Ltv/danmaku/ijk/media/player/IMediaPlayer;)V")
         host("Lcom/bilibili/playerbizcommon/gesture/GestureService;", "bindPlayerContainer").addInstructions(0,
             "invoke-static/range {p1 .. p1}, $runtime->bind(Ljava/lang/Object;)V")
@@ -33,24 +33,30 @@ object CleanPlayerPatch : BytecodePatch(setOf(PlayerOnPreparedFingerprint)) {
             :native_gesture
             nop
         """.trimIndent())
-        host("Lfs1/K;", "q").addInstructions(0, """
-            invoke-static {p0, p1}, $runtime->stateChanged(Ljava/lang/Object;I)Z
+        host("Lhl12;", "t").addInstructions(0, """
+            invoke-static/range {p0 .. p1}, $runtime->stateChanged(Ljava/lang/Object;I)Z
             move-result v0
             if-eqz v0, :native_state
             return-void
             :native_state
             nop
         """.trimIndent())
-        host("LDu0/c\$c;", "<init>").addInstructions(0, """
+        host("Lj6x2\$c;", "<init>").addInstructions(0, """
             invoke-static/range {p2 .. p2}, $runtime->timerItems(Ljava/lang/Object;)Ljava/lang/Object;
             move-result-object p2
-            check-cast p2, [LDu0/c${'$'}d;
+            check-cast p2, [Lj6x2${'$'}d;
         """.trimIndent())
-        val clickClass = context.findClass("LDu0/d;")!!.mutableClass
-        val click = host("LDu0/d;", "onClick")
+        val clickClass = context.findClass("Lxr41;")!!.mutableClass
+        val click = host("Lxr41;", "onClick")
         val wrapper = click.cloneMutable(registerCount = 3, clearImplementation = true)
         click.name += "_BiliCleanOriginal"
         wrapper.addInstructions("""
+            iget-object v0, p0, Lxr41;->b:Ljava/lang/Object;
+            instance-of v0, v0, Lj6x2${'$'}c;
+            if-eqz v0, :native_timer
+            iget-object v0, p0, Lxr41;->c:Ljava/lang/Object;
+            instance-of v0, v0, Lj6x2${'$'}d;
+            if-eqz v0, :native_timer
             invoke-static {p0}, $runtime->timerClick(Ljava/lang/Object;)Z
             move-result v0
             if-eqz v0, :native_timer
@@ -60,12 +66,12 @@ object CleanPlayerPatch : BytecodePatch(setOf(PlayerOnPreparedFingerprint)) {
             return-void
         """.trimIndent())
         clickClass.methods.add(wrapper)
-        host("LDu0/c;", "onStart").addInstructions(0,
+        host("Lj6x2;", "onStart").addInstructions(0,
             "invoke-static/range {p0 .. p0}, $runtime->timerOpened(Ljava/lang/Object;)V")
         host("Ltv/danmaku/biliplayerv2/service/business/ShutOffTimingService;", "startShutOffTiming").addInstructions(0,
             "invoke-static {}, $runtime->cancelEndTimer()V")
-        val panel = host("LMu0/f;", "createContentView")
-        val panelClass = context.findClass("LMu0/f;")!!.mutableClass
+        val panel = host("Le922;", "createContentView")
+        val panelClass = context.findClass("Le922;")!!.mutableClass
         val panelWrapper = panel.cloneMutable(registerCount = 3, clearImplementation = true)
         panel.name += "_BiliCleanOriginal"
         panelWrapper.addInstructions("""
@@ -76,15 +82,20 @@ object CleanPlayerPatch : BytecodePatch(setOf(PlayerOnPreparedFingerprint)) {
             return-object v0
         """.trimIndent())
         panelClass.methods.add(panelWrapper)
-        host("Lcom/bilibili/app/comm/timing/ui/TimingReminderSelectDialog\$a;", "l0").addInstructions(0, """
+        host("Lcom/bilibili/app/comm/timing/ui/TimingReminderSelectDialog\$a;", "h0").addInstructions(0, """
             invoke-static {p0, p1}, $runtime->globalTimerItems(Ljava/lang/Object;Ljava/util/List;)Ljava/util/List;
             move-result-object p1
         """.trimIndent())
-        host("LNk/e;", "l").addInstructions(0, "invoke-static {}, $runtime->cancelEndTimer()V")
-        val globalClick = host("Lcom/bilibili/app/comm/timing/ui/c;", "invoke")
+        host("Lh0k;", "l").addInstructions(0, "invoke-static {}, $runtime->cancelEndTimer()V")
+        val globalClick = host("Ljki;", "invoke")
         val globalWrapper = globalClick.cloneMutable(registerCount = 3, clearImplementation = true)
         globalClick.name += "_BiliCleanOriginal"
         globalWrapper.addInstructions("""
+            instance-of v0, p1, Lcom/bilibili/app/comm/timing/ui/TimingReminderSelectDialog${'$'}b;
+            if-eqz v0, :native_global_timer
+            iget-object v0, p0, Ljki;->b:Ljava/lang/Object;
+            instance-of v0, v0, Lcom/bilibili/app/comm/timing/ui/TimingReminderSelectDialog;
+            if-eqz v0, :native_global_timer
             invoke-static {p0, p1}, $runtime->globalTimerClick(Ljava/lang/Object;Ljava/lang/Object;)Z
             move-result v0
             if-eqz v0, :native_global_timer
@@ -95,6 +106,6 @@ object CleanPlayerPatch : BytecodePatch(setOf(PlayerOnPreparedFingerprint)) {
             move-result-object v0
             return-object v0
         """.trimIndent())
-        context.findClass("Lcom/bilibili/app/comm/timing/ui/c;")!!.mutableClass.methods.add(globalWrapper)
+        context.findClass("Ljki;")!!.mutableClass.methods.add(globalWrapper)
     }
 }

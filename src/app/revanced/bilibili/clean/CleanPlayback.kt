@@ -28,7 +28,7 @@ import java.lang.ref.WeakReference
 import java.util.WeakHashMap
 import kotlinx.coroutines.flow.MutableStateFlow
 
-/** Adapter for the pinned 9.12.0 host. No touch overlay covers the progress/volume gestures. */
+/** Adapter for the pinned 9.22.0 host. No touch overlay covers the progress/volume gestures. */
 @Keep
 object CleanPlayback {
     private val main = Handler(Looper.getMainLooper())
@@ -137,7 +137,7 @@ object CleanPlayback {
     }
     private fun container() = core.get()?.let { containers[it]?.get() }
     private fun director() = container()?.let { container ->
-        runCatching { invoke(container, "getPlayDirectorServiceV3")?.let { invoke(it, "c") } }.getOrNull()
+        runCatching { invoke(container, "getPlayDirectorServiceV3")?.let { invoke(it, "a") } }.getOrNull()
             ?: runCatching { invoke(container, "getVideoPlayDirectorService") }.getOrNull()
     }
     private fun modernDirector(value: Any) = value.javaClass.methods.any { it.name == "switchToNext" }
@@ -297,15 +297,15 @@ object CleanPlayback {
         if (item.javaClass.name != "com.bilibili.app.comm.timing.ui.TimingReminderSelectDialog\$b") return false
         if (field(item, "a") != -2L) { cancelEndTimer(); return false }
         val dialog = field(listener, "b") as Dialog
-        field(dialog, "j")?.let { invoke(it, "l", 0L, false) }
+        field(dialog, "k")?.let { invoke(it, "l", 0L, false) }
         if (armEndTimer()) dialog.dismiss()
         else Toast.makeText(dialog.context, "播放器尚未准备好，请稍后重试", Toast.LENGTH_SHORT).show()
         true
     }.getOrElse { Log.w("BiliClean", "Global timer selection failed", it); false }
     @JvmStatic fun timerClick(listener: Any): Boolean = runCatching {
-        val item = field(listener, "b") ?: return false
+        val item = field(listener, "c") ?: return false
         if (field(item, "a") != 6) { cancelEndTimer(); return false }
-        val adapter = field(listener, "a")!!
+        val adapter = field(listener, "b")!!
         val callback = field(adapter, "b")!!
         val dialog = field(callback, "d") as Dialog
         val client = field(dialog, "f")!!

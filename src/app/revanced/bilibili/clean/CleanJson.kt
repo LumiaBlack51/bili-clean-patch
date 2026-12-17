@@ -3,7 +3,7 @@ package app.revanced.bilibili.clean
 import android.util.Log
 import app.revanced.bilibili.settings.Settings
 
-/** Exact 9.12 model names inspected in the input DEX; unknown objects pass through. */
+/** Exact 9.22 model names inspected in the input DEX; unknown objects pass through. */
 object CleanJson {
     @JvmStatic fun filter(value: Any?): Any? {
         if (value == null) return value

@@ -40,27 +40,27 @@ public final class SplashEntryTest extends Instrumentation {
                 .invoke(gson, "{\"id\":987654321,\"card_type\":14}", oldOrder);
             check(((Number)oldOrder.getMethod("getCardType").invoke(legacy)).intValue() == 14,
                 "fixture uses actual SplashOrder JSON annotations");
-            Object legacyState = field(type("tv.danmaku.bili.splash.ad.core.b"), "a").get(null);
+            Object legacyState = field(type("fck2"), "a").get(null);
             legacyCache = field(legacyState.getClass(), "a").get(legacyState);
             legacyOrderField = field(legacyCache.getClass(), "b");
             previousLegacyOrder = legacyOrderField.get(legacyCache);
             Class<?> source = type("tv.danmaku.bili.splash.ad.model.SplashSource");
-            Method select = type("tv.danmaku.bili.splash.ad.core.SplashManager").getMethod("b", boolean.class, source);
-            Method factory = type("tv.danmaku.bili.splash.ad.core.SplashManager").getMethod("a", oldOrder);
+            Method select = type("tv.danmaku.bili.splash.ad.core.SplashManager").getMethod("a", boolean.class, source);
+            Method factory = type("at42").getMethod("a", oldOrder);
 
             Class<?> vm = type("kntr.srcs.app.splash.core.vm.BusinessSplashViewModel");
             Object flow = field(vm, "e").get(null);
             Object state = type("kotlinx.coroutines.flow.StateFlow").getMethod("getValue").invoke(flow);
             modernCache = field(state.getClass(), "b").get(state);
-            modernOrderField = field(modernCache.getClass(), "b");
+            modernOrderField = field(modernCache.getClass(), "a");
             previousModernOrder = modernOrderField.get(modernCache);
-            Object modern = type("oi1.q").getConstructor().newInstance();
-            Object runtime = field(modern.getClass(), "x0").get(modern);
+            Object modern = type("qck2").getConstructor().newInstance();
+            Object runtime = field(modern.getClass(), "y0").get(modern);
             if (runtime == null) {
-                runtime = type("oi1.m").getConstructor().newInstance();
-                field(modern.getClass(), "x0").set(modern, runtime);
+                runtime = type("yak2").getConstructor().newInstance();
+                field(modern.getClass(), "y0").set(modern, runtime);
             }
-            field(runtime.getClass(), "g").setBoolean(runtime, true);
+            field(runtime.getClass(), "f").setBoolean(runtime, true);
             Method hot = vm.getMethod("c");
             Method modernSelect = vm.getMethod("a", type("kntr.srcs.app.splash.model.SplashSource"));
             if (baseline) {
@@ -76,7 +76,7 @@ public final class SplashEntryTest extends Instrumentation {
                 return;
             }
             Method guard = type("app.revanced.bilibili.clean.CleanSplash").getMethod("block");
-            Object lambda = type("bf.d").getConstructor(Object.class, int.class).newInstance(null, Integer.MAX_VALUE);
+            Object lambda = type("p29").getConstructor(int.class, Object.class, Object.class).newInstance(Integer.MAX_VALUE, null, 0L);
             Method hotStart = lambda.getClass().getMethod("invoke");
 
             // Toggle twice against the same populated caches, with no JSON/network filtering.

@@ -9,13 +9,13 @@ import app.revanced.patcher.patch.annotation.CompatiblePackage
 import app.revanced.patcher.patch.annotation.Patch
 import app.revanced.patcher.util.smali.ExternalLabel
 
-@Patch(name = "Clean pause ads", compatiblePackages = [CompatiblePackage("tv.danmaku.bili", ["9.12.0"])])
+@Patch(name = "Clean pause ads", compatiblePackages = [CompatiblePackage("tv.danmaku.bili", ["9.22.0"])])
 object CleanPauseAdsPatch : BytecodePatch() {
     override fun execute(context: BytecodeContext) {
         val owner = context.findClass("Lcom/bilibili/ad/adview/videodetail/pausedpage/VDPausedPage;")?.mutableClass
             ?: throw PatchException("Unsupported paused-page service")
         val signatures = mapOf(
-            "requestPausedPage" to ("JJLcom/bapis/bilibili/app/viewunite/v1/KTabType;Ljava/lang/String;IJJIILjava/util/List;ILjava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;" to "Ljava/lang/Object;"),
+            "requestPausedPage" to ("JJLcom/bapis/bilibili/app/viewunite/v1/KTabType;Ljava/lang/String;IJJIILjava/util/List;ILjava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;" to "Ljava/lang/Object;"),
             "decodeViewEndPagePausedPage" to ("[B" to "Lkntr/app/ad/base/protocol/biz/vd/pausedpage/IAdPausedPageData;")
         )
         for ((name, signature) in signatures) {

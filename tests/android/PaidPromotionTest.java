@@ -5,7 +5,7 @@ import android.os.Bundle;
 import java.lang.reflect.*;
 import java.util.*;
 
-/** Real 9.12 Gson/Fastjson models and installed Story hook; no account or live feed needed. */
+/** Real 9.22 Gson/Fastjson models and installed Story hook; no account or live feed needed. */
 public final class PaidPromotionTest extends Instrumentation {
     private ClassLoader loader;
     private Object gson;
@@ -73,7 +73,7 @@ public final class PaidPromotionTest extends Instrumentation {
             List<Object> home = new ArrayList<>(), story = new ArrayList<>();
             for (String info : metadata) {
                 String suffix = ",\"title\":\"小火箭 付费推广 创作推广\",\"ad_info\":" + info + "}";
-                home.add(json("Fs0.v", "{\"card_goto\":\"av\"" + suffix));
+                home.add(json("h6j2", "{\"card_goto\":\"av\"" + suffix));
                 story.add(json("com.bilibili.video.story.StoryDetail", "{\"goto\":\"vertical_av\"" + suffix));
             }
             for (List<Object> models : Arrays.asList(home, story)) {

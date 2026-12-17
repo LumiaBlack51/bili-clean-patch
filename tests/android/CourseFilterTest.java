@@ -23,7 +23,7 @@ public final class CourseFilterTest extends Instrumentation {
     }
     private Object json(String type, String text) throws Exception {
         Class<?> target = loader.loadClass(type);
-        if (!type.equals("Fs0.v")) return loader.loadClass("com.alibaba.fastjson.JSON")
+        if (!type.equals("h6j2")) return loader.loadClass("com.alibaba.fastjson.JSON")
             .getMethod("parseObject", String.class, Class.class).invoke(null, text, target);
         return gson.getClass().getMethod("fromJson", String.class, Class.class).invoke(gson, text, target);
     }
@@ -73,7 +73,7 @@ public final class CourseFilterTest extends Instrumentation {
             };
             List<Object> home = new ArrayList<>(), story = new ArrayList<>(), keepHome = new ArrayList<>(), keepStory = new ArrayList<>();
             for (int i = 0; i < snippets.length; i++) {
-                Object h = json("Fs0.v", "{\"card_goto\":\"av\"," + snippets[i] + "}");
+                Object h = json("h6j2", "{\"card_goto\":\"av\"," + snippets[i] + "}");
                 Object s = json("com.bilibili.video.story.StoryDetail", "{\"goto\":\"vertical_av\"," + snippets[i] + "}");
                 home.add(h); story.add(s);
                 if (i >= 6) { keepHome.add(h); keepStory.add(s); }

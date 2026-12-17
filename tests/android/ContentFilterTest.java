@@ -41,7 +41,7 @@ public final class ContentFilterTest extends Instrumentation {
             gson=gsonType.getConstructor().newInstance(); parse=gsonType.getMethod("fromJson",String.class,Class.class);
             Method feed = loader.loadClass("app.revanced.bilibili.clean.CleanFeed").getMethod("filterModern",Object.class);
             Method tabs = loader.loadClass("app.revanced.bilibili.clean.CleanContent").getMethod("filterTabs",List.class);
-            String card="Fs0.v", story="com.bilibili.video.story.StoryDetail";
+            String card="h6j2", story="com.bilibili.video.story.StoryDetail";
             Object normal=json(card,"{\"card_goto\":\"av\",\"title\":\"创作推广 会员购 banner\"}");
             Object placeholder=json(card,"{\"card_goto\":\"av\",\"ad_info\":{\"is_ad\":false}}");
             Object banner=json(card,"{\"card_goto\":\"banner\",\"card_type\":\"banner_v8\"}");
@@ -78,13 +78,17 @@ public final class ContentFilterTest extends Instrumentation {
             }
             // Actual obfuscated UI navigation models, including cached/default routes.
             value.set(settings[3],true);
-            Object uiHome=loader.loadClass("tv.danmaku.bili.ui.main2.resource.x").getConstructor().newInstance();
-            Object uiShop=loader.loadClass("tv.danmaku.bili.ui.main2.resource.x").getConstructor().newInstance();
+            Object uiHome=loader.loadClass("tv.danmaku.bili.ui.main2.resource.k").getConstructor().newInstance();
+            Object uiShop=loader.loadClass("tv.danmaku.bili.ui.main2.resource.k").getConstructor().newInstance();
             field(uiHome,"b").set(uiHome,"首页"); field(uiHome,"d").set(uiHome,"bilibili://pegasus/promo");
             field(uiShop,"b").set(uiShop,"会员购"); field(uiShop,"d").set(uiShop,"bilibili://mall/home");
             List<?> replaced=(List<?>)tabs.invoke(null,Arrays.asList(uiHome,uiShop));
             check(replaced.size()==2 && replaced.get(0)==uiHome && "设置".equals(field(replaced.get(1),"b").get(replaced.get(1))),"native bottom membership shop replaced with settings");
             check("会员购".equals(field(uiShop,"b").get(uiShop)),"cached source navigation retained");
+            Object icon = field(replaced.get(1), "c").get(replaced.get(1));
+            android.graphics.drawable.Drawable drawable = (android.graphics.drawable.Drawable)
+                icon.getClass().getMethod("a").invoke(icon);
+            check(drawable.getConstantState().newDrawable() != null, "settings tab icon can be cloned by TabHost");
             for(Object entry:Arrays.asList(home,shop)) {
                 field(entry,"tabId").set(entry,entry==home?"home":"mall");
                 field(entry,"icon").set(entry,"https://example.org/icon.png");

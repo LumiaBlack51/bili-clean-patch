@@ -44,7 +44,17 @@ New-Item -ItemType Directory -Force $target | Out-Null
 Copy-Item "$root/src/app/revanced/bilibili/clean/*" $target -Force
 $delegate = Join-Path $upstream "$java/patches/main/ApplicationDelegate.java"
 $delegateText = [IO.File]::ReadAllText($delegate)
-$delegateText = $delegateText.Replace('System.loadLibrary("biliroamingx");', '// Native compatibility is a pinned static patch; no global exit hook.')
+# Leave package identity intact and exclude the upstream native extension.
+$initializers = [regex]::Matches($delegateText, '(?ms)^    static \{\r?\n.*?^    \}\r?\n')
+foreach ($initializer in $initializers) {
+    if ($initializer.Value.Contains('fakeSignatures(Pair.create(')) {
+        $delegateText = $delegateText.Replace($initializer.Value, '')
+    }
+}
+if ($delegateText.Contains('System.loadLibrary("biliroamingx")') -or $delegateText.Contains('fakeSignatures(Pair.create(')) {
+    throw 'Unexpected ApplicationDelegate initializer'
+}
+Replace-Once 'integrations/app/build.gradle.kts' 'jniLibs.excludes += "**/libc++_shared.so"' 'jniLibs.excludes += setOf("**/libc++_shared.so", "**/libbiliroamingx.so")'
 if (!$delegateText.Contains('BiliClean minimal startup')) {
     $pattern = '(?s)        long start = System.currentTimeMillis\(\);.*?Logger\.debug\(\(\) -> String\.format\("Initializing BiliRoamingX.*?;\r?\n'
     if ([regex]::Matches($delegateText,$pattern).Count -ne 1) { throw 'Startup source mismatch' }
@@ -118,6 +128,8 @@ val preferenceManagerDef = PreferenceManagerFingerprint.result?.classDef
 
 $xmlPath = Join-Path $upstream 'patches/src/main/resources/bilibili/xml/biliroaming_settings.xml'
 Copy-Item "$root/resources/clean-settings.xml" $xmlPath -Force
+Copy-Item "$root/resources/biliclean_tab_settings.xml" "$upstream/patches/src/main/resources/bilibili/drawable/" -Force
+Replace-Once 'patches/src/main/kotlin/app/revanced/patches/bilibili/misc/settings/patch/SettingsResourcePatch.kt' 'private val drawables = arrayOf(' "private val drawables = arrayOf(`n        `"biliclean_tab_settings.xml`","
 Replace-Once "$java/patches/json/PegasusPatch.java" 'var filterSet = Settings.FilterHomeRecommend.get();' @'
 var filterSet = new java.util.HashSet<String>(Settings.FilterHomeRecommend.get());
         if (Settings.CleanAds.get()) filterSet.add("advertisement");

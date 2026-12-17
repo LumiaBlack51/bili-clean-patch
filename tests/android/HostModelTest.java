@@ -22,7 +22,7 @@ public final class HostModelTest extends Instrumentation {
             Class<?> gsonType = loader.loadClass("com.google.gson.Gson");
             Object gson = gsonType.getConstructor().newInstance();
             Method parse = gsonType.getMethod("fromJson", String.class, Class.class);
-            Class<?> cardType = loader.loadClass("Fs0.v");
+            Class<?> cardType = loader.loadClass("h6j2");
             Object normal = parse.invoke(gson, "{\"card_goto\":\"av\",\"title\":\"fixture normal\"}", cardType);
             Object ad = parse.invoke(gson, "{\"card_goto\":\"cm\",\"title\":\"fixture ad\"}", cardType);
             Object infoAd = parse.invoke(gson, "{\"card_goto\":\"av\",\"ad_info\":{\"is_ad\":true}}", cardType);

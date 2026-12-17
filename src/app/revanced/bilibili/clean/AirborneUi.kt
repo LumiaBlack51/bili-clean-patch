@@ -50,8 +50,8 @@ class AirborneUi {
         }
         fun visit(view: View) {
             val name = if (view.id == View.NO_ID) "" else runCatching { host.resources.getResourceEntryName(view.id) }.getOrDefault("")
-            // et1.a is the 9.12.0 mini timeline (no resource ID), verified in the pinned host.
-            if (name in barIds || view.javaClass.name == "et1.a") {
+            // The mini timeline in 9.22.0 has no resource ID.
+            if (name in barIds || view.javaClass.name == "hli2") {
                 if (name in barIds && actuallyVisible(view)) controlsVisible = true
                 val drawable = bars.getOrPut(view) {
                     MarkerDrawable(view).also { view.overlay.add(it) }

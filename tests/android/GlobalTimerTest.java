@@ -34,7 +34,7 @@ public final class GlobalTimerTest extends PlaybackControlsTest {
             select(dialog[0],"播放到当前视频结束");check((Boolean)api("isEndTimerArmed"),"Shared timer touch arms end-of-video mode");
             ui(()->dialog[0]=open());SystemClock.sleep(900);
             ui(()->{
-                List<?> rows=(List<?>)field(field(dialog[0],"l"),"a");int selected=0;
+                List<?> rows=(List<?>)field(field(dialog[0],"m"),"a");int selected=0;
                 for(Object row:rows)if((Boolean)field(row,"c")){selected++;check(((Long)field(row,"a"))==-2L,"Only end-of-video row selected on reopen");}
                 check(selected==1,"Exactly one timer option selected");
             });

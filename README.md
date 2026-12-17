@@ -1,8 +1,10 @@
 # bili-clean-patch（AVD 实验预览版）
 
-独立于 PiliPlus 的 Android 原版哔哩哔哩静态补丁项目。保留宿主界面，第一阶段实现界面广告过滤和社区广告片段自动跳过。**实验适配官方 9.12.0 (9120300)：AVD 启动、播放、设置和真实视频空降已通过；去广告通过真实宿主模型的受控测试，但线上真实广告样本、开屏和视频页覆盖尚未全面验收。不是稳定版。**
+BiliClean 为 Android 版哔哩哔哩提供界面广告过滤、社区片段跳过和可选播放手势，独立于 PiliPlus。**0.5.0 适配官方 9.22.0（9220300，ARM64）**。[下载安装包与校验文件](https://github.com/LumiaBlack51/bili-clean-patch/releases/tag/v0.5.0) · [兼容性对照与测试记录](docs/host-9.22.0.md)
 
-仓库现已公开。[新版完整 APK：0.4.9 空降源自动切换](https://github.com/LumiaBlack51/bili-clean-patch/releases/tag/v0.4.9)。0.4.0 新增的三个默认开启开关是隐藏首页横幅、屏蔽创作推广、隐藏会员购，见 [功能与验证说明](docs/content-filters.md)。手势、播放到结束和自动更新说明见 [原生播放器功能](docs/playback-controls.md)；此前播完关闭修复和真机更新结果见 [0.4.1 记录](docs/release-0.4.1.md)。加密签名备份保留在 [0.1.0 发布页](https://github.com/LumiaBlack51/bili-clean-patch/releases/tag/v0.1.0-avd-preview)。
+从项目同签名旧版可直接覆盖更新。保留原有过滤、手势、空降分类、选源及更新偏好。补丁功能无需登录或大会员，平台内容权限不变。实验版本，线上广告和不同设备尚未全面覆盖。
+
+0.4.0 新增的三个默认开启开关是隐藏首页横幅、屏蔽创作推广、隐藏会员购，见 [功能与验证说明](docs/content-filters.md)。手势、播放到结束和自动更新说明见 [原生播放器功能](docs/playback-controls.md)；此前播完关闭修复和真机更新结果见 [0.4.1 记录](docs/release-0.4.1.md)。加密签名备份保留在 [0.1.0 发布页](https://github.com/LumiaBlack51/bili-clean-patch/releases/tag/v0.1.0-avd-preview)。
 
 0.4.0 同时包含此前本地 0.3.1 的首页播放器迁移手势修复和新版共用定时关闭菜单，见 [修复与验证说明](docs/playback-handoff-fix.md)。
 
@@ -25,9 +27,9 @@
 - 固定 BiliRoamingX GPL-3.0 源码提交，使用 ReVanced 静态补丁和现有设置入口。
 - 可选 YouTube 风格左右双击跳转 10 秒，附带累计秒数动画和系统触感、单击中间播放控制；原生定时菜单支持播放到当前视频结束；通过本仓库 GitHub Release 自动检查更新。
 - 设置页展示去广告、空降助手和提示开关，以及 11 类片段的独立行为选择：总是跳过、跳过一次、手动跳过、仅显示、禁用；不查询账号等级或大会员状态。
-- 独立推荐流和 JSON 广告过滤，按 9.12.0 实际模型适配开屏；复用部分视频页面过滤。尚未证明覆盖所有界面广告。
+- 独立推荐流和 JSON 广告过滤，按 9.22.0 实际模型适配开屏；复用部分视频页面过滤。尚未证明覆盖所有界面广告。
 - 独立空降策略引擎、只读社区接口客户端、BV/CID/时长校验；详情页分类标签、横竖屏及收起进度条的彩色区间、片段列表、手动按钮和原生播放器 seek。全片标签与精彩时刻不自动跳过，静音区间支持手动跳过，不自动静音。
-- 9.12.0 暂停广告请求与预载解析入口过滤，跟随“过滤界面广告”开关；已适配入口的验证与线上广告覆盖边界见下方专项记录。
+- 9.22.0 暂停广告请求与预载解析入口过滤，跟随“过滤界面广告”开关；已适配入口的验证与线上广告覆盖边界见下方专项记录。
 - 片段详情入口跟随原生播放控件显示与收起，正常观看不再常驻遮挡；手动跳过按钮仍在对应时段独立出现。
 - 网络请求不携带账号 cookie，不写入社区数据库。HTTP 404/空列表、请求错误、播放器异常分别处理。
 
@@ -41,19 +43,21 @@ PowerShell 7.4+、JDK 17、Git、Android SDK（API 35、Build Tools 35.0.0、NDK
 ./scripts/build.ps1
 ```
 
-下载脚本只接受已调查的 9.12.0 原包哈希；官方 latest 一旦改变便停止。也可自行将相同哈希的原包放到 `local/official.apk`。构建时优先使用 `ANDROID_HOME`，其次 `ANDROID_SDK_ROOT`，否则使用 Windows 默认 SDK 目录；脚本检查 SDK 组件并生成未入库的 `upstream/local.properties`。首次下载 CLI 需要 GitHub CLI（`gh`）。
+下载脚本固定官方 9.22.0 构建 32338896，校验整个 APK 的 SHA-256。也可将相同哈希的原包放到 `local/official-9.22.0.apk`。构建时优先使用 `ANDROID_HOME`，其次 `ANDROID_SDK_ROOT`，否则使用 Windows 默认 SDK 目录；脚本检查 SDK 组件并生成未入库的 `upstream/local.properties`。首次下载 CLI 需要 GitHub CLI（`gh`）。
 
 `prepare.ps1` 核验上游提交并覆盖本项目源文件；重复运行不会重复插入设置和 hook。上游依赖 `kofua.app.revanced:revanced-patcher:19.3.1` 的 GitHub Packages 地址实测匿名 HTTP 401；本项目改从公开 CLI v4.6.0.2 的 fat JAR 引用引擎（该 CLI 源码声明 19.3.1.2），已通过完整构建和静态补丁试验。
 
 构建脚本限制两个 worker，结束后退出 Gradle daemon。在 16 GB 主机上应先构建，再启动 AVD；同时运行两者曾导致内存压力和原版 ANR。Dobby 的 Android 日志头文件已移到文件作用域以兼容 NDK 28。
 
-对固定哈希的原版 9.12.0 生成实验候选：
+准备好本地签名密钥后，使用以下命令生成 9.22.0 候选包。
 
 ```text
 ./scripts/patch-experimental.ps1
 ```
 
-脚本核验 CLI 和宿主 SHA-256，显式选择首批补丁，检测失败日志，使用 `local/avd-test.keystore` 生成测试签名。不得用手机备份的已改包 APK 替代原版输入。本次交付使用同一测试签名保持更新连续性；新建密钥会导致同包名无法覆盖更新。
+脚本核验 CLI 和宿主 SHA-256，检查每个补丁的执行结果和最终包的 94 个原生库，使用 `local/avd-test.keystore` 生成测试签名。不得用手机备份的已改包 APK 替代原版输入。本次交付使用同一测试签名保持更新连续性；新建密钥会导致同包名无法覆盖更新。
+
+最终文件为 `local/BiliClean-0.5.0-bilibili-9.22.0-arm64.apk`。`candidate-9.22.0.apk` 只供对照诊断，请勿安装。
 
 ## 验证和交付
 

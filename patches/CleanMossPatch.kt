@@ -8,7 +8,7 @@ import app.revanced.patcher.patch.annotation.CompatiblePackage
 import app.revanced.patcher.patch.annotation.Patch
 import app.revanced.patches.bilibili.utils.cloneMutable
 
-@Patch(name = "Clean metadata", compatiblePackages = [CompatiblePackage("tv.danmaku.bili", ["9.12.0"])])
+@Patch(name = "Clean metadata", compatiblePackages = [CompatiblePackage("tv.danmaku.bili", ["9.22.0"])])
 object CleanMossPatch : BytecodePatch(emptySet()) {
     override fun execute(context: BytecodeContext) {
         val target = context.findClass("Lcom/bilibili/lib/moss/api/KMossServiceImp;")?.mutableClass

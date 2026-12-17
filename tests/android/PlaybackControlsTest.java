@@ -176,18 +176,18 @@ public class PlaybackControlsTest extends Instrumentation {
     Dialog timerDialog() throws Exception {
         ClassLoader loader=getTargetContext().getClassLoader();Object container=container();
         Method getter=container.getClass().getMethod("getPlayerServiceManager");getter.setAccessible(true);Object manager=getter.invoke(container);
-        Class<?> callback=loader.loadClass("Du0.c$b");
+        Class<?> callback=loader.loadClass("j6x2$b");
         Object proxy=Proxy.newProxyInstance(loader,new Class<?>[]{callback},(p,m,a)->{
             if(m.getName().equals("bindService")||m.getName().equals("unbindService"))for(Method target:manager.getClass().getMethods())if(target.getName().equals(m.getName())&&target.getParameterTypes().length==2){target.setAccessible(true);return target.invoke(manager,a);}
             return null;
         });
-        Dialog dialog=(Dialog)loader.loadClass("Du0.c").getConstructor(Context.class,callback).newInstance(activity,proxy);dialog.show();return dialog;
+        Dialog dialog=(Dialog)loader.loadClass("j6x2").getConstructor(Context.class,callback).newInstance(activity,proxy);dialog.show();return dialog;
     }
     void navigationDispatchFixture() throws Exception {
         Object box=container();Method getter=box.getClass().getMethod("getPlayDirectorServiceV3");getter.setAccessible(true);Object service=getter.invoke(box);
-        Method controller=service.getClass().getMethod("c");controller.setAccessible(true);Object original=controller.invoke(service);
-        Class<?> controllerType=getTargetContext().getClassLoader().loadClass("tv.danmaku.biliplayerv2.service.k$a");
-        Method setter=service.getClass().getMethod("b",controllerType);setter.setAccessible(true);
+        Method controller=service.getClass().getMethod("a");controller.setAccessible(true);Object original=controller.invoke(service);
+        Class<?> controllerType=getTargetContext().getClassLoader().loadClass("tv.danmaku.biliplayerv2.service.c$a");
+        Method setter=service.getClass().getMethod("c",controllerType);setter.setAccessible(true);
         int[] calls={0,0};
         Object proxy=Proxy.newProxyInstance(getTargetContext().getClassLoader(),new Class<?>[]{controllerType},(p,m,a)->{
             if(m.getName().equals("hasNext")||m.getName().equals("hasPrevious"))return true;
@@ -297,12 +297,12 @@ public class PlaybackControlsTest extends Instrumentation {
             ui(()->{
                 Object container=container();
                 Method getter=container.getClass().getMethod("getPlayerServiceManager");getter.setAccessible(true);Object manager=getter.invoke(container);
-                Class<?> callback=loader.loadClass("Du0.c$b");
+                Class<?> callback=loader.loadClass("j6x2$b");
                 Object proxy=Proxy.newProxyInstance(loader,new Class<?>[]{callback},(p,m,a)->{
                     if(m.getName().equals("bindService")||m.getName().equals("unbindService"))for(Method target:manager.getClass().getMethods())if(target.getName().equals(m.getName())&&target.getParameterTypes().length==2){target.setAccessible(true);return target.invoke(manager,a);}
                     return null;
                 });
-                dialog[0]=(Dialog)loader.loadClass("Du0.c").getConstructor(Context.class,callback).newInstance(activity,proxy);dialog[0].show();
+                dialog[0]=(Dialog)loader.loadClass("j6x2").getConstructor(Context.class,callback).newInstance(activity,proxy);dialog[0].show();
             });SystemClock.sleep(900);
             ui(()->{ View list=find(dialog[0].getWindow().getDecorView(),"timing_list");if(list!=null)list.getClass().getMethod("scrollToPosition",int.class).invoke(list,5); });
             SystemClock.sleep(700);capture("timer-video-end");
