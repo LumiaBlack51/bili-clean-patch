@@ -8,7 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.view.View
 
-/** Narrow rules for the pinned 9.22.0 models. Never search video titles/descriptions. */
+/** Narrow rules for the pinned 9.22.0 models. Short drama edition tags require corroborating metadata. */
 object CleanContent {
     private const val SETTINGS_TAB = "bilibili://pegasus/promo?biliclean_settings=1"
     internal fun field(value: Any?, name: String): Any? {
@@ -57,6 +57,7 @@ object CleanContent {
         // Banner is a separate switch even when a banner contains an ad.
         if (cardType == "banner" || cardType?.startsWith("banner_v") == true || goto == "banner")
             return Settings.CleanHomeBanner()
+        if (Settings.CleanShortDrama() && CleanShortDrama.home(item, cardType, goto)) return true
         if (Settings.CleanMall() && mallUri(call(item, "getUri") ?: field(item, "uri"))) return true
         if (Settings.CleanSelectedCourses() && CleanCourses.matches(item)) return true
         if (Settings.CleanPaidPromotion() && paidPromotion(item)) return true
@@ -98,7 +99,7 @@ object CleanContent {
     @Keep @JvmStatic fun filterStory(items: List<*>?): List<*>? {
         if (items == null || (!Settings.CleanPromotion() && !Settings.CleanMall() && !Settings.CleanPaidPromotion() &&
                     !Settings.CleanSelectedCourses() && !Settings.CleanStoryCourses() && !Settings.CleanLockedUpower() &&
-                    !Settings.CleanShoppingBag())) return items
+                    !Settings.CleanShoppingBag() && !Settings.CleanShortDrama())) return items
         val selected = CleanStoryEntry.selections()
         return items.filter { item ->
             if (item == null || item.javaClass.name != "com.bilibili.video.story.StoryDetail") true
@@ -107,6 +108,7 @@ object CleanContent {
                     (aid > 0L && (call(item, "getAid") as? Number)?.toLong() == aid) ||
                         (bvid != null && call(item, "getBvid") == bvid)
                 }) true
+            else if (Settings.CleanShortDrama() && CleanShortDrama.story(item)) false
             else {
                 val promoted = Settings.CleanPromotion() &&
                     (call(field(item, "adInfo"), "isAd") == true || call(item, "getGotoIsAd") == true ||

@@ -50,7 +50,10 @@ public final class ManualStoryEntryTest extends PlaybackControlsTest {
             "\"goto\":\"av\",\"story_cart_icon\":{\"goto\":\"cart\",\"icon_url\":\"https://example.org/bag.png\",\"icon_text\":\"购物\",\"icon_title\":\"查看商品\"}",
             "\"goto\":\"cheese\",\"uri\":\"bilibili://cheese/season/5526\"",
             "\"goto\":\"vertical_course\",\"course_info\":{\"free_season\":true}",
-            "\"goto\":\"av\",\"upower_info\":{\"is_preview\":true}"
+            "\"goto\":\"av\",\"upower_info\":{\"is_preview\":true}",
+            "\"goto\":\"vertical_av\",\"title\":\"【抢先版】示例\",\"season\":{\"total\":52},\"argue_msg\":\"含AI生成内容\",\"next_episode_guide_entrance\":{\"season_id\":900,\"icon_text\":\"充电\",\"title\":\"【完整版】示例\"}",
+            "\"goto\":\"vertical_av\",\"next_episode_guide_entrance\":{\"season_id\":555,\"icon_text\":\"漫剧\"}",
+            "\"goto\":\"vertical_av\",\"story_cart_icon\":{\"uri\":\"bilibili://smallapp/playletPlugin/detail?id=1\"}"
         };
         Object normal = json("\"goto\":\"av\",\"title\":\"ordinary video\"");
         for (int i = 0; i < metadata.length; i++) {
@@ -128,13 +131,13 @@ public final class ManualStoryEntryTest extends PlaybackControlsTest {
         check(items(Arrays.asList(other, clicked)).isEmpty(), "installed onDestroy hook removes entry exemption");
     }
     @Override public void onStart() {
-        Bundle result = new Bundle(); Object[] settings = new Object[7], previous = new Object[7]; Field value = null;
+        Bundle result = new Bundle(); Object[] settings = new Object[8], previous = new Object[8]; Field value = null;
         try {
             loader = getTargetContext().getClassLoader(); entry = loader.loadClass("app.revanced.bilibili.clean.CleanStoryEntry");
             Class<?> config = loader.loadClass(GeneratedNames.SETTINGS);
             value = loader.loadClass(GeneratedNames.SETTING).getDeclaredField(GeneratedNames.VALUE); value.setAccessible(true);
             String[] names = {GeneratedNames.PROMOTION, GeneratedNames.MALL, GeneratedNames.PAID, GeneratedNames.SHOPPING,
-                GeneratedNames.COURSES, GeneratedNames.STORY_COURSES, GeneratedNames.LOCKED_UPOWER};
+                GeneratedNames.COURSES, GeneratedNames.STORY_COURSES, GeneratedNames.LOCKED_UPOWER, GeneratedNames.DRAMA};
             for (int i = 0; i < names.length; i++) { settings[i] = config.getField(names[i]).get(null); previous[i] = value.get(settings[i]); value.set(settings[i], true); }
             if ("true".equals(arguments.getString("live"))) live(); else models();
             result.putString("results", report.toString()); finish(Activity.RESULT_OK, result);

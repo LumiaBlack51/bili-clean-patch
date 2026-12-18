@@ -65,6 +65,7 @@ class CleanSettingsFragment : Fragment() {
         toggle("隐藏首页横幅", "默认开启，移除首页推荐顶部的大横幅。修改后刷新首页。", Settings.CleanHomeBanner)
         toggle("屏蔽创作推广", "默认开启，过滤推荐中的创作推广，以及竖屏流中的广告推广视频。修改后重新进入推荐流。", Settings.CleanPromotion)
         toggle("屏蔽小火箭 / 付费推广", "默认开启，过滤首页推荐和竖屏流中带商业推广标记的视频。修改后刷新首页或重新进入竖屏流；其他广告开关仍可过滤同一视频。", Settings.CleanPaidPromotion)
+        toggle("屏蔽短剧引流推荐", "默认开启，过滤竖屏里的分集充电引流、短剧入口，以及首页剧场类账号或短剧分区的抢先版推荐。保留主动点开的视频，普通 AI 投稿和合集不受影响。修改后刷新推荐流。", Settings.CleanShortDrama)
         toggle("屏蔽购物袋视频", "默认开启，过滤竖屏推荐中带购物袋入口的视频，包括正常内容附带购物袋的情况。简介或评论中的普通链接不触发此规则；游戏等其他入口保留。关闭后重新进入竖屏流恢复，其他过滤开关仍独立生效。", Settings.CleanShoppingBag)
         toggle("屏蔽竖屏课程", "默认开启，过滤竖屏推荐中的所有课程，包括免费课程和试听片段。关闭后其他过滤开关仍独立生效。修改后重新进入竖屏流。", Settings.CleanStoryCourses)
         toggle("屏蔽未解锁充电专属", "默认开启，只过滤竖屏推荐中尚未解锁的充电专属视频，保留已解锁的视频。修改后重新进入竖屏流。", Settings.CleanLockedUpower)

@@ -2,6 +2,8 @@
 
 BiliClean 为 Android 版哔哩哔哩提供界面广告过滤、社区片段跳过和可选播放手势，独立于 PiliPlus。**0.5.0 适配官方 9.22.0（9220300，ARM64）**。[下载安装包与校验文件](https://github.com/LumiaBlack51/bili-clean-patch/releases/tag/v0.5.0) · [兼容性对照与测试记录](docs/host-9.22.0.md)
 
+本地测试版 **0.5.2** 增加了默认开启的[短剧引流推荐过滤](docs/short-drama.md)，保留主动点开的内容。此前版本的[播放中断排查](docs/playback-interruptions.md)仍在继续。
+
 从项目同签名旧版可直接覆盖更新。保留原有过滤、手势、空降分类、选源及更新偏好。补丁功能无需登录或大会员，平台内容权限不变。实验版本，线上广告和不同设备尚未全面覆盖。
 
 0.4.0 新增的三个默认开启开关是隐藏首页横幅、屏蔽创作推广、隐藏会员购，见 [功能与验证说明](docs/content-filters.md)。手势、播放到结束和自动更新说明见 [原生播放器功能](docs/playback-controls.md)；此前播完关闭修复和真机更新结果见 [0.4.1 记录](docs/release-0.4.1.md)。加密签名备份保留在 [0.1.0 发布页](https://github.com/LumiaBlack51/bili-clean-patch/releases/tag/v0.1.0-avd-preview)。

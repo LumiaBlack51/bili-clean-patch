@@ -48,6 +48,8 @@ $ads = [regex]::Match($settingsMap.Groups['body'].Value,'BooleanSetting CleanAds
 $banner = [regex]::Match($settingsMap.Groups['body'].Value,'BooleanSetting CleanHomeBanner -> (\w+)').Groups[1].Value
 $promotion = [regex]::Match($settingsMap.Groups['body'].Value,'BooleanSetting CleanPromotion -> (\w+)').Groups[1].Value
 $paid = [regex]::Match($settingsMap.Groups['body'].Value,'BooleanSetting CleanPaidPromotion -> (\w+)').Groups[1].Value
+$drama = [regex]::Match($settingsMap.Groups['body'].Value,'BooleanSetting CleanShortDrama -> (\w+)').Groups[1].Value
+if (!$drama) { throw 'Missing short drama mapping' }
 $shopping = [regex]::Match($settingsMap.Groups['body'].Value,'BooleanSetting CleanShoppingBag -> (\w+)').Groups[1].Value
 $courses = [regex]::Match($settingsMap.Groups['body'].Value,'BooleanSetting CleanSelectedCourses -> (\w+)').Groups[1].Value
 $storyCourses = [regex]::Match($settingsMap.Groups['body'].Value,'BooleanSetting CleanStoryCourses -> (\w+)').Groups[1].Value
@@ -71,6 +73,7 @@ static final String ADS = "$ads";
 static final String BANNER = "$banner";
 static final String PROMOTION = "$promotion";
 static final String PAID = "$paid";
+static final String DRAMA = "$drama";
 static final String SHOPPING = "$shopping";
 static final String COURSES = "$courses";
 static final String STORY_COURSES = "$storyCourses";

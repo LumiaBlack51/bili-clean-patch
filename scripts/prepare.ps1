@@ -113,6 +113,10 @@ Replace-Once "$java/settings/Settings.kt" '    @JvmField val CleanPaidPromotion 
     @JvmField val CleanPaidPromotion = BooleanSetting(key = "clean_paid_promotion", defValue = true)
     @JvmField val CleanShoppingBag = BooleanSetting(key = "clean_shopping_bag", defValue = true)
 '@
+Replace-Once "$java/settings/Settings.kt" '    @JvmField val CleanShoppingBag = BooleanSetting(key = "clean_shopping_bag", defValue = true)' @'
+    @JvmField val CleanShoppingBag = BooleanSetting(key = "clean_shopping_bag", defValue = true)
+    @JvmField val CleanShortDrama = BooleanSetting(key = "clean_short_drama", defValue = true)
+'@
 Replace-Once "$java/settings/Setting.kt" 'Accounts.userBlocked || (dependency != null && !dependency.get())' 'dependency != null && !dependency.get()'
 
 $patchTarget = Join-Path $upstream 'patches/src/main/kotlin/app/revanced/patches/bilibili/clean'
