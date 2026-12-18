@@ -101,6 +101,7 @@ object CleanPlayback {
         Log.i("BiliClean", "playback attached to ${host.javaClass.simpleName}")
     }
     @JvmStatic fun resumed(host: Activity) {
+        CleanRuntime.resumed(host)
         // A paused transferred player has no clock callbacks. Wait briefly for its view to attach.
         val reference = WeakReference(host)
         fun retry(attempt: Int) {
@@ -116,6 +117,7 @@ object CleanPlayback {
         retry(0)
     }
     @JvmStatic fun prepared(callback: Any, player: IMediaPlayer) {
+        if (Looper.myLooper() != Looper.getMainLooper()) { main.post { prepared(callback, player) }; return }
         runCatching {
             val activeCore = field(callback, "a") ?: return
             field(activeCore, "a")?.let { containers[activeCore] = WeakReference(it) }
@@ -135,6 +137,7 @@ object CleanPlayback {
             }
         }.onFailure { Log.w("BiliClean", "Playback binding failed", it) }
     }
+    fun owns(host: Activity, player: IMediaPlayer) = owner.get() === host && media.get() === player
     private fun container() = core.get()?.let { containers[it]?.get() }
     private fun director() = container()?.let { container ->
         runCatching { invoke(container, "getPlayDirectorServiceV3")?.let { invoke(it, "a") } }.getOrNull()
@@ -169,7 +172,7 @@ object CleanPlayback {
     @JvmStatic fun doubleTap(event: MotionEvent): Boolean {
         if (!enabled()) return false
         val host = activeOwner() ?: return false
-        if (ApplicationDelegate.getTopActivity() !== host) return false
+        if (!CleanRuntime.canAccess(host, media.get())) return false
         val surface = find(host.window.decorView, "control_container") ?: return false
         val bounds = screenBounds(surface) ?: return false
         // Raw coordinates remain correct in portrait, landscape and inset video layouts.
@@ -197,7 +200,7 @@ object CleanPlayback {
         }.onFailure { Log.w("BiliClean", "Gesture seek failed", it) }
         return true // The middle region also consumes double-tap: never pause in this mode.
     }
-    @JvmStatic fun refresh(host: Activity, player: IMediaPlayer) {
+    fun refresh(host: Activity, player: IMediaPlayer, playing: Boolean) {
         if (owner.get() !== host || media.get() !== player || !enabled() || ApplicationDelegate.getTopActivity() !== host) {
             controls?.visibility = View.GONE; return
         }
@@ -216,7 +219,7 @@ object CleanPlayback {
                     setImageResource(symbol); setColorFilter(Color.WHITE)
                     contentDescription = label; tag = "biliclean_$label"
                     background = GradientDrawable().apply { setColor(0x99000000.toInt()); cornerRadius = 100f }
-                    setOnClickListener { runCatching { action() }.onFailure { Log.w("BiliClean", label, it) } }
+                    setOnClickListener { if (CleanRuntime.canAccess(host, player)) runCatching { action() }.onFailure { Log.w("BiliClean", label, it) } }
                 }
                 val size = (52 * host.resources.displayMetrics.density).toInt()
                 fun add(control: View) { addView(control, LinearLayout.LayoutParams(size, size).apply { setMargins(size / 5, 0, size / 5, 0) }) }
@@ -232,7 +235,7 @@ object CleanPlayback {
         row.x = bounds.exactCenterX() - origin[0] - row.measuredWidth / 2f
         row.y = bounds.exactCenterY() - origin[1] - row.measuredHeight / 2f
         row.visibility = View.VISIBLE
-        (row.getChildAt(1) as ImageButton).setImageResource(if (player.isPlaying) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play)
+        (row.getChildAt(1) as ImageButton).setImageResource(if (playing) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play)
         val nav = runCatching { director() }.getOrNull()
         for ((index, method) in listOf(0 to "hasPrevious", 2 to "hasNext")) {
             val available = nav != null && runCatching {
@@ -248,7 +251,7 @@ object CleanPlayback {
     @JvmStatic fun armEndTimer(): Boolean {
         val host = activeOwner() ?: return false
         val player = media.get() ?: return false
-        if (player.duration <= 0 || core.get() == null) return false
+        if (!CleanRuntime.canAccess(host, player) || runCatching { player.duration }.getOrDefault(0L) <= 0 || core.get() == null) return false
         armedCore = WeakReference(core.get()); armedMedia = WeakReference(player); armedOwner = WeakReference(host)
         armedIdentity = CleanMetadata.current(host); armed = true
         Toast.makeText(host, "将在当前视频播放结束后关闭播放页", Toast.LENGTH_LONG).show()

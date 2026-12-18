@@ -4,6 +4,9 @@ import android.app.*;
 import android.content.*;
 import android.graphics.Bitmap;
 import android.graphics.Rect;
+import android.media.AudioDeviceCallback;
+import android.media.AudioDeviceInfo;
+import android.media.AudioManager;
 import android.net.Uri;
 import android.os.*;
 import android.view.*;
@@ -24,7 +27,9 @@ public final class AirbornePlaybackTest extends Instrumentation {
     private String video = "BV1YpZkBDEVo";
     private long introEnd = 8000, outroStart = 1965500, outroEnd = 1973525;
     private boolean fixtures = true;
+    private boolean warm;
     @Override public void onCreate(Bundle args) {
+        warm = "true".equals(args.getString("warm"));
         super.onCreate(args);
         if ("1047".equals(args.getString("episode"))) {
             video = "BV1DuZFB8EZi"; start = 204911; end = 298888;
@@ -190,6 +195,27 @@ public final class AirbornePlaybackTest extends Instrumentation {
             manualCategory("过场/开场动画", 1500, introEnd, "controlled-mute");
         } finally { action.set(intro, original); }
     }
+    // AVD-only. Exercise the registered code path with a synthetic removal,
+    // without pretending the virtual device has a physical Bluetooth link.
+    private void outputRemoval(Class<?> runtime) throws Exception {
+        AudioManager manager = getTargetContext().getSystemService(AudioManager.class);
+        AudioDeviceInfo[] outputs = manager.getDevices(AudioManager.GET_DEVICES_OUTPUTS);
+        check(outputs.length > 0, "AVD has no audio output");
+        Field field = Arrays.stream(runtime.getDeclaredFields()).filter(f ->
+            Modifier.isStatic(f.getModifiers()) && AudioDeviceCallback.class.isAssignableFrom(f.getType()))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing audio callback"));
+        field.setAccessible(true);
+        AudioDeviceCallback callback = (AudioDeviceCallback)field.get(null);
+        runOnMainSync(() -> callback.onAudioDevicesRemoved(outputs));
+        control("start");
+        SystemClock.sleep(550);
+        assertInside("output removal defers auto-skip");
+        runOnMainSync(() -> callback.onAudioDevicesRemoved(outputs));
+        SystemClock.sleep(640);
+        assertInside("repeated disconnect extends wait");
+        awaitSkipped("progress after route change restores auto-skip");
+    }
+
     @Override public void onStart() {
         Bundle result = new Bundle(); Map<String, ?> previous = null;
         try {
@@ -198,6 +224,11 @@ public final class AirbornePlaybackTest extends Instrumentation {
             ClassLoader loader = getTargetContext().getClassLoader();
             mediaType = loader.loadClass("tv.danmaku.ijk.media.player.IMediaPlayer");
             Class<?> runtime = loader.loadClass("app.revanced.bilibili.clean.CleanRuntime");
+            if (warm) {
+                startActivitySync(new Intent().setClassName("tv.danmaku.bili", "tv.danmaku.bili.MainActivityV2")
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                SystemClock.sleep(6500);
+            }
             getTargetContext().startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("bilibili://video/" + video))
                 .setPackage("tv.danmaku.bili").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             long until = SystemClock.uptimeMillis() + 45000;
@@ -248,6 +279,11 @@ public final class AirbornePlaybackTest extends Instrumentation {
             mode("ALWAYS"); control("pause"); seek(start + 6000); SystemClock.sleep(2500);
             assertInside("paused playback never auto-skips"); snapshot("airborne-test-paused");
             control("start"); awaitSkipped("resume triggers auto-skip");
+            if (fixtures) {
+                control("pause"); seek(start + 6000); SystemClock.sleep(800);
+                assertInside("paused before output change");
+                outputRemoval(runtime);
+            }
             SharedPreferences.Editor modes = prefs.edit().putString("sponsor", "ALWAYS");
             for (String category : Arrays.asList("selfpromo", "interaction", "intro", "outro", "preview", "padding", "filler", "music_offtopic"))
                 modes.putString(category, "MANUAL");

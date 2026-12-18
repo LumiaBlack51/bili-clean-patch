@@ -9,3 +9,7 @@ if ($LASTEXITCODE) { throw 'javac failed' }
 if ($LASTEXITCODE) { throw 'Core tests failed' }
 & java -cp $out AirborneSourcesTest
 if ($LASTEXITCODE) { throw 'Airborne source tests failed' }
+& javac -encoding UTF-8 -d $out (Join-Path $root 'src/app/revanced/bilibili/clean/PlaybackGate.java') (Join-Path $root 'tests/PlaybackGateTest.java')
+if ($LASTEXITCODE) { throw 'Playback gate compilation failed' }
+& java -cp $out app.revanced.bilibili.clean.PlaybackGateTest
+if ($LASTEXITCODE) { throw 'Playback gate tests failed' }

@@ -2,6 +2,10 @@ package app.revanced.bilibili.clean
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.media.AudioDeviceCallback
+import android.media.AudioDeviceInfo
+import android.media.AudioManager
+import android.os.SystemClock
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
@@ -37,25 +41,86 @@ object CleanRuntime {
     private var manual: TextView? = null
     private var pendingSeekUntil = 0L
 
-    @Keep @JvmStatic
-    fun onPrepared(value: IMediaPlayer) {
-        Log.i("BiliClean", "player-prepared type=${value.javaClass.name}")
-        main.post {
-            detach()
-            player = WeakReference(value)
-            activity = WeakReference(ApplicationDelegate.getTopActivity())
-            main.postDelayed(tick, 500)
+    // All binding, lifecycle and audio callbacks run on the main looper.
+    private var foreground = WeakReference<Activity>(null)
+    private var audio: AudioManager? = null
+    private val gate = PlaybackGate()
+    private val outputs = object : AudioDeviceCallback() {
+        override fun onAudioDevicesRemoved(devices: Array<out AudioDeviceInfo>) {
+            if (devices.any { it.isSink }) outputRemoved()
         }
     }
 
-    private fun detach() {
-        CleanPlayback.clear()
+    private fun outputRemoved() {
+        gate.outputRemoved(SystemClock.uptimeMillis())
+        suspendPolling()
+        schedule(1000)
+        Log.i("BiliClean", "audio output removed, polling suspended")
+    }
+
+    private fun schedule(delay: Long) {
         main.removeCallbacks(tick)
+        val host = activity.get() ?: return
+        if (host !== foreground.get() || host.isFinishing || host.isDestroyed) return
+        main.postDelayed(tick, delay)
+    }
+
+    @Keep @JvmStatic fun paused(host: Activity) {
+        if (foreground.get() === host) foreground.clear()
+        if (activity.get() === host) suspendPolling()
+    }
+
+    @Keep @JvmStatic fun destroyed(host: Activity) {
+        if (activity.get() === host) detach()
+    }
+
+    fun resumed(host: Activity) {
+        foreground = WeakReference(host)
+        if (activity.get() === host) schedule(350)
+    }
+
+    fun canAccess(host: Activity, media: IMediaPlayer?): Boolean =
+        media != null && player.get() === media && activity.get() === host &&
+        foreground.get() === host && !host.isDestroyed && !host.isFinishing &&
+        ApplicationDelegate.getTopActivity() === host && CleanPlayback.owns(host, media) &&
+        gate.ready(SystemClock.uptimeMillis())
+
+    @Keep @JvmStatic
+    fun onPrepared(value: IMediaPlayer) {
+        main.post {
+            val host = ApplicationDelegate.getTopActivity() ?: return@post
+            if (host.isDestroyed || host.isFinishing || !CleanPlayback.owns(host, value)) return@post
+            detach()
+            player = WeakReference(value)
+            activity = WeakReference(host)
+            runCatching {
+                val manager = host.applicationContext.getSystemService(AudioManager::class.java) ?: return@runCatching
+                manager.registerAudioDeviceCallback(outputs, main)
+                audio = manager
+            }.onFailure { Log.w("BiliClean", "Audio route callback unavailable") }
+            schedule(500)
+        }
+    }
+
+    private fun suspendPolling() {
+        main.removeCallbacks(tick)
+        gate.interrupted()
+        CleanPlayback.clear()
+        marker?.visibility = android.view.View.GONE
+        manual?.visibility = android.view.View.GONE
+        ui.clear()
+    }
+
+    private fun detach() {
+        suspendPolling()
+        runCatching { audio?.unregisterAudioDeviceCallback(outputs) }
+        audio = null
+        player.clear()
+        activity.clear()
         (marker?.parent as? ViewGroup)?.removeView(marker)
         marker = null
         (manual?.parent as? ViewGroup)?.removeView(manual)
         manual = null
-        ui.clear()
         pendingSeekUntil = 0L
         engine.reset()
         key = ""
@@ -73,23 +138,22 @@ object CleanRuntime {
         override fun run() {
             val host = activity.get()
             val media = player.get()
-            if (host == null || host.isDestroyed || media == null) { detach(); return }
-            if (ApplicationDelegate.getTopActivity() !== host) {
-                CleanPlayback.refresh(host, media)
-                marker?.visibility = android.view.View.GONE
-                manual?.visibility = android.view.View.GONE
-                ui.clear()
-                main.postDelayed(this, 500)
+            if (host == null || host.isDestroyed || host.isFinishing || media == null) { detach(); return }
+            if (!canAccess(host, media)) {
+                if (!CleanPlayback.owns(host, media)) { detach(); return }
+                schedule(350)
                 return
             }
             try {
-                CleanPlayback.refresh(host, media)
+                val playing = media.isPlaying
+                if (!playing) gate.interrupted()
+                CleanPlayback.refresh(host, media, playing)
                 if (!Settings.CleanAirborne()) {
                     if (key.isNotEmpty()) { key = ""; engine.reset(); epoch++ }
                     marker?.visibility = android.view.View.GONE
                     manual?.visibility = android.view.View.GONE
                     ui.clear()
-                    main.postDelayed(this, 500)
+                    schedule(500)
                     return
                 }
                 val id = identity()
@@ -97,37 +161,43 @@ object CleanRuntime {
                     if (key.isNotEmpty()) { key = ""; engine.reset(); epoch++; ui.clear() }
                     marker?.visibility = android.view.View.GONE
                     manual?.visibility = android.view.View.GONE
-                    main.postDelayed(this, 250)
+                    schedule(250)
                     return
                 }
                 val source = AirborneConfig.source(host)
                 val selected = "${id.first}:${id.second}:$source"
-                if (key != selected && media.duration > 0) {
+                val duration = media.duration
+                if (duration <= 0) { schedule(500); return }
+                if (key != selected) {
+                    gate.interrupted()
                     key = selected
                     failedSeek = false
                     val generation = engine.select(selected)
                     val requestEpoch = ++epoch
                     ui.clear()
                     status = "读取片段标记…"
-                    fetch(id.first, id.second, generation, requestEpoch, media.duration, source)
+                    fetch(id.first, id.second, generation, requestEpoch, duration, source)
                 }
                 val position = media.currentPosition
-                val segment = engine.at(position, media.isPlaying,
+                val segment = engine.at(position, gate.advancing(playing, position),
                     !failedSeek && android.os.SystemClock.uptimeMillis() >= pendingSeekUntil) {
                     AirborneConfig.mode(host, it.category)
                 }
                 if (segment != null) seek(host, media, segment, true)
                 showManual(host, media, position)
                 // A host title/progress-view failure must not prevent the actionable button.
-                val controlsVisible = runCatching { ui.update(host, engine.markers(), media.duration) }
+                val controlsVisible = runCatching { ui.update(host, engine.markers(), duration) }
                     .onFailure { Log.w("BiliClean", "marker-ui type=${it.javaClass.simpleName}") }
                     .getOrDefault(false)
                 if (controlsVisible) showMarker(host) else marker?.visibility = android.view.View.GONE
             } catch (e: Exception) {
+                gate.interrupted()
+                schedule(1000)
                 status = "播放器暂不可用"
                 Log.w("BiliClean", "player-state type=${e.javaClass.simpleName}")
+                return
             }
-            main.postDelayed(this, 200)
+            schedule(200)
         }
     }
 
@@ -236,7 +306,9 @@ object CleanRuntime {
 
     private fun seek(host: Activity, media: IMediaPlayer, segment: SkipEngine.Segment, automatic: Boolean) {
         try {
+            if (!canAccess(host, media) || (automatic && !media.isPlaying)) return
             val from = media.currentPosition
+            if (automatic && from !in segment.start until segment.end) return
             val target = if (segment.action == "poi") segment.start else segment.end
             media.seekTo(target)
             engine.acknowledge(segment)
@@ -275,15 +347,16 @@ object CleanRuntime {
             bringToFront()
             text = "跳过${AirborneConfig.title(current.category)} → ${time(current.end)}"
             setOnClickListener {
-                if (key == selectedKey && player.get() === media && Settings.CleanAirborne() &&
+                if (key == selectedKey && canAccess(host, media) && Settings.CleanAirborne() &&
                     AirborneConfig.mode(host, current.category) == SkipEngine.Mode.MANUAL &&
-                    media.currentPosition in current.start until current.end) seek(host, media, current, false)
+                    runCatching { media.currentPosition in current.start until current.end }.getOrDefault(false)) seek(host, media, current, false)
             }
         }
     }
 
     private fun showDetails(host: Activity) {
         val selectedKey = key
+        val selectedEpoch = epoch
         val marks = engine.markers().filter { AirborneConfig.mode(host, it.category) != SkipEngine.Mode.DISABLED }
         val labels = marks.map {
             val range = if (it.action == "full") "全片标签" else "${time(it.start)}–${time(it.end)}"
@@ -303,7 +376,7 @@ object CleanRuntime {
             AlertDialog.Builder(host).setTitle(AirborneConfig.title(s.category))
                 .setMessage("${time(s.start)}–${time(s.end)}")
                 .setPositiveButton(if (s.action == "poi") "跳至此处" else "跳过此片段") { _, _ ->
-                    if (key == selectedKey && Settings.CleanAirborne()) player.get()?.let { seek(host, it, s, false) }
+                    if (epoch == selectedEpoch && key == selectedKey && Settings.CleanAirborne()) player.get()?.let { seek(host, it, s, false) }
                 }.setNegativeButton("取消", null).show()
         }
         dialog.show()

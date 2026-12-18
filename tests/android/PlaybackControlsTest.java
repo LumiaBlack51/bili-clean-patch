@@ -66,6 +66,15 @@ public class PlaybackControlsTest extends Instrumentation {
             int originalId=original.getId();
             Field mediaField=playback.getDeclaredField("media");mediaField.setAccessible(true);
             Object originalMedia=mediaField.get(null);
+            Class<?> runtime=getTargetContext().getClassLoader().loadClass("app.revanced.bilibili.clean.CleanRuntime");
+            Field binding=null;
+            for (Field f : runtime.getDeclaredFields()) {
+                if (!Modifier.isStatic(f.getModifiers()) || f.getType()!=WeakReference.class) continue;
+                f.setAccessible(true);
+                if (((WeakReference<?>)f.get(null)).get()==player) { binding=f; break; }
+            }
+            check(binding!=null, "Runtime and controls agree on the active player");
+            Object originalBinding=binding.get(null);
             boolean originalEnabled=(Boolean)api("enabled");
             class FeedbackView extends View {
                 int calls,kind,flags; boolean supported=true,fail=false;
@@ -101,6 +110,8 @@ public class PlaybackControlsTest extends Instrumentation {
                     }
                 }
                 Gesture gesture=new Gesture();
+                check(!gesture.at(.9f) && state[2]==0 && surface.calls==0, "Stale player cannot seek during a handover");
+                binding.set(null,new WeakReference<>(fakePlayer));
                 check(gesture.at(.9f)&&state[0]==130000&&surface.calls==1,"Right seek requests exactly one haptic");
                 check((Integer)feedback("seconds")==10&&(Boolean)feedback("forward")&&feedback("surface")==surface,"Right seek draws 10 seconds on the actual player surface");
                 check(surface.kind==(Build.VERSION.SDK_INT>=34?HapticFeedbackConstants.SEGMENT_TICK:HapticFeedbackConstants.CLOCK_TICK)&&surface.flags==0,"Short step haptic uses no setting override flags");
@@ -134,6 +145,7 @@ public class PlaybackControlsTest extends Instrumentation {
                 surface.fail=true;gesture.at(.1f);
                 check(state[0]==279999&&surface.calls==10&&(Integer)feedback("seconds")==20,"Haptic exception does not prevent seek or animation");
             } finally {
+                binding.set(null,originalBinding);
                 mediaField.set(null,originalMedia);root.removeView(surface);original.setId(originalId);
                 check(feedback("surface")==null,"Detaching player surface removes animation and callbacks");
                 api("setEnabled",new Class<?>[]{boolean.class},originalEnabled);
@@ -205,7 +217,9 @@ public class PlaybackControlsTest extends Instrumentation {
             check(calls[0]==1&&calls[1]==1,"Controlled playlist fixture: actual previous/next touches dispatch to matching native API ("+calls[0]+","+calls[1]+")");
         } finally {ui(()->setter.invoke(service,original));SystemClock.sleep(400);}
     }
-    @Override public void onCreate(Bundle args) { super.onCreate(args);updateMode="true".equals(args.getString("update"));if(args.containsKey("installDownload"))installDownload=Long.parseLong(args.getString("installDownload"));start(); }
+    private boolean warm;
+    @Override public void onCreate(Bundle args) {
+        warm = "true".equals(args.getString("warm")); super.onCreate(args);updateMode="true".equals(args.getString("update"));if(args.containsKey("installDownload"))installDownload=Long.parseLong(args.getString("installDownload"));start(); }
     void openDownloadedInstaller() {
         Bundle result=new Bundle();try {
             Intent intent=new Intent().setClassName("tv.danmaku.bili","tv.danmaku.bili.MainActivityV2").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
@@ -259,6 +273,11 @@ public class PlaybackControlsTest extends Instrumentation {
             ui(()->api("setEnabled",new Class<?>[]{boolean.class},true));
             // Disable automatic skipping only in this AVD test, so gesture deltas are measurable.
             getTargetContext().getSharedPreferences("clean_airborne_categories",0).edit().putString("sponsor","SHOW").putString("intro","SHOW").putString("outro","SHOW").commit();
+            if (warm) {
+                startActivitySync(new Intent().setClassName("tv.danmaku.bili", "tv.danmaku.bili.MainActivityV2")
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                SystemClock.sleep(6500);
+            }
             getTargetContext().startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("bilibili://video/BV1DuZFB8EZi")).setPackage("tv.danmaku.bili").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             long until=SystemClock.uptimeMillis()+60000;
             while(SystemClock.uptimeMillis()<until) {
