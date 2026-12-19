@@ -1,0 +1,94 @@
+# Android logcat crash | package UID | 2026-12-18 and 2026-12-19, UTC+08:00
+12-18 10:31:34.043  9646 10840 F libc    : stack corruption detected (-fstack-protector)
+12-18 11:20:40.161 31524 32554 F libc    : stack corruption detected (-fstack-protector)
+12-18 12:12:16.664 28327 29246 F libc    : stack corruption detected (-fstack-protector)
+12-18 18:07:01.471  5024  6501 F libc    : stack corruption detected (-fstack-protector)
+12-19 13:16:46.298 16816 17637 F libc    : stack corruption detected (-fstack-protector)
+
+# logcat events + crash | 2026-12-19 | launch lines from initial wireless capture, 13:16 lines re-read via USB
+12-19 13:14:14.490  3350  3583 I am_proc_start: [0,16816,10593,tv.danmaku.bili,top-activity,{tv.danmaku.bili/tv.danmaku.bili.MainActivityV2},NULL]
+12-19 13:14:22.417  3350  9082 I wm_set_resumed_activity: [0,tv.danmaku.bili/com.bilibili.video.story.StoryVideoActivity,realStartActivityLocked - onActivityStateChanged]
+12-19 13:16:07.641  3350  3594 I am_cpu  : [16816,10593,tv.danmaku.bili,112614,27810,18600]
+12-19 13:16:08.110  3350  3516 I input_focus: [Focus request 8e60808 tv.danmaku.bili/com.bilibili.video.story.StoryVideoActivity,reason=UpdateInputWindows]
+12-19 13:16:08.111 16816 16816 I viewroot_draw_event: [VRI[StoryVideoActivity],Not drawing due to not visible. Reason=View.GONE]
+12-19 13:16:08.122  3350  4335 I input_focus: [Focus leaving d8d4290 tv.danmaku.bili/com.bilibili.video.story.StoryVideoActivity,reason=setFocusedWindow]
+12-19 13:16:08.122  3350  4335 I input_focus: [Focus entering 8e60808 tv.danmaku.bili/com.bilibili.video.story.StoryVideoActivity,reason=setFocusedWindow]
+12-19 13:16:10.327  3350  4335 I input_interaction: Interaction with: 8e60808 tv.danmaku.bili/com.bilibili.video.story.StoryVideoActivity
+12-19 13:16:11.899  3350  3516 I input_focus: [Focus request 9008093 tv.danmaku.bili/com.bilibili.video.story.StoryVideoActivity,reason=UpdateInputWindows]
+12-19 13:16:11.904 16816 16816 I viewroot_draw_event: [VRI[StoryVideoActivity],reportDrawFinished seqId=0]
+12-19 13:16:11.910  3350  4335 I input_focus: [Focus leaving 8e60808 tv.danmaku.bili/com.bilibili.video.story.StoryVideoActivity,reason=Waiting for window because NO_WINDOW]
+12-19 13:16:11.928  3350  4335 I input_focus: [Focus entering 9008093 tv.danmaku.bili/com.bilibili.video.story.StoryVideoActivity,reason=Window became focusable. Previous reason: NOT_VISIBLE]
+12-19 13:16:12.599  3350  4335 I input_interaction: Interaction with: 9008093 tv.danmaku.bili/com.bilibili.video.story.StoryVideoActivity
+12-19 13:16:14.961  3350  3516 I input_focus: [Focus request 8e60808 tv.danmaku.bili/com.bilibili.video.story.StoryVideoActivity,reason=UpdateInputWindows]
+12-19 13:16:14.972  3350  4335 I input_focus: [Focus entering 8e60808 tv.danmaku.bili/com.bilibili.video.story.StoryVideoActivity,reason=setFocusedWindow]
+12-19 13:16:15.425  3350  4335 I input_interaction: Interaction with: 8e60808 tv.danmaku.bili/com.bilibili.video.story.StoryVideoActivity
+12-19 13:16:40.213  3350  3539 I am_pss  : [16816,10593,tv.danmaku.bili,0,0,0,1639968768,0,2,3]
+12-19 13:16:41.947  3350  3582 I am_cpu  : [16816,10593,tv.danmaku.bili,34307,23370,10080]
+12-19 13:16:46.298 16816 17637 F libc    : stack corruption detected (-fstack-protector)
+12-19 13:16:52.352  3350 21243 I am_anr  : [0,16816,tv.danmaku.bili,951598660,Input dispatching timed out (8e60808 tv.danmaku.bili/com.bilibili.video.story.StoryVideoActivity is not responding. Waited 5000ms for MotionEvent(... source=TOUCHSCREEN, action=MOVE ...)).
+12-19 13:16:52.387  3350 21244 I am_cpu  : [16816,10593,tv.danmaku.bili,10435,2390,1880]
+12-19 13:16:57.613  3350  8825 I am_proc_died: [0,16816,tv.danmaku.bili,0,2]
+12-19 13:16:57.623  3350  8825 I wm_finish_activity: [0,185255154,1596,tv.danmaku.bili/com.bilibili.video.story.StoryVideoActivity,proc died without state saved]
+12-19 13:16:57.644  3350  3583 I am_proc_start: [0,21377,10593,tv.danmaku.bili,top-activity,{tv.danmaku.bili/tv.danmaku.bili.MainActivityV2},NULL]
+12-19 13:16:57.660  3350  5714 I am_proc_bound: [0,21377,tv.danmaku.bili]
+12-19 13:16:57.665  3350  5714 I wm_restart_activity: [0,125224905,1596,tv.danmaku.bili/.MainActivityV2]
+12-19 13:16:57.666  3350  5714 I wm_set_resumed_activity: [0,tv.danmaku.bili/.MainActivityV2,realStartActivityLocked - onActivityStateChanged]
+12-19 13:16:58.012 21377 21377 I wm_on_create_called: [125224905,tv.danmaku.bili.MainActivityV2,performCreate,176]
+12-19 13:16:58.060 21377 21377 I wm_on_start_called: [125224905,tv.danmaku.bili.MainActivityV2,handleStartActivity,47]
+12-19 13:16:58.065 21377 21377 I wm_on_resume_called: [125224905,tv.danmaku.bili.MainActivityV2,RESUME_ACTIVITY,5]
+12-19 13:16:58.080 21377 21377 I wm_on_top_resumed_gained_called: [125224905,tv.danmaku.bili.MainActivityV2,topStateChangedWhenResumed]
+12-19 13:16:58.091  3350  3516 I input_focus: [Focus request 3dcbf85 tv.danmaku.bili/tv.danmaku.bili.MainActivityV2,reason=UpdateInputWindows]
+12-19 13:16:58.121  3350  4335 I input_focus: [Focus entering 3dcbf85 tv.danmaku.bili/tv.danmaku.bili.MainActivityV2,reason=Window became focusable. Previous reason: NOT_VISIBLE]
+
+# ActivityManager exit-info | tv.danmaku.bili
+        ApplicationExitInfo #0:
+          timestamp=2026-12-19 13:16:57.622 pid=16816 realUid=10593 packageUid=10593 definingUid=10593 user=0
+          process=tv.danmaku.bili reason=2 (SIGNALED) subreason=0 (UNKNOWN) status=3
+          importance=100 pss=0.00 rss=1.5GB description= state=72 bytes trace=/data/system/procexitstore/anr_16816_2026-12-19-13-16-52-365.gz
+
+# Notification enqueue timestamps only, PID 16816 (no notification content)
+13:16:11.190
+13:16:11.201
+13:16:11.274
+13:16:11.516
+13:16:11.713
+13:16:11.908
+13:16:11.919
+13:16:12.369
+13:16:15.014
+13:16:15.018
+13:16:15.246
+13:16:30.976
+13:16:31.071
+13:16:31.277
+13:16:31.675
+13:16:31.865
+13:16:32.009
+13:16:32.030
+13:16:32.035
+13:16:32.066
+13:16:32.297
+13:16:32.391
+13:16:32.415
+13:16:32.708
+13:16:33.090
+13:16:33.550
+13:16:33.565
+13:16:33.864
+13:16:34.223
+13:16:34.429
+13:16:35.094
+13:16:35.292
+13:16:35.443
+13:16:35.510
+13:16:35.753
+13:16:35.990
+13:16:36.167
+13:16:36.532
+13:16:37.756
+13:16:37.758
+13:16:38.014
+13:16:38.441
+13:16:38.444
+13:16:38.537
+13:16:38.738

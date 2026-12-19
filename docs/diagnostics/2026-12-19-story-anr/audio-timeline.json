@@ -1,0 +1,151 @@
+{
+  "captured": "2026-12-19T13:40:39",
+  "stack_checks": [
+    {
+      "time": "2026-12-18T10:31:34.043",
+      "pid": 9646,
+      "tid": 10840,
+      "nearby_audio": [
+        {
+          "event": "a2dp_active",
+          "offset_ms": -5889
+        },
+        {
+          "event": "a2dp_available",
+          "offset_ms": -5288
+        }
+      ]
+    },
+    {
+      "time": "2026-12-18T11:20:40.161",
+      "pid": 31524,
+      "tid": 32554,
+      "nearby_audio": [
+        {
+          "event": "a2dp_off",
+          "offset_ms": 5117
+        },
+        {
+          "event": "a2dp_unavailable",
+          "offset_ms": 5473
+        }
+      ]
+    },
+    {
+      "time": "2026-12-18T12:12:16.664",
+      "pid": 28327,
+      "tid": 29246,
+      "nearby_audio": []
+    },
+    {
+      "time": "2026-12-18T18:07:01.471",
+      "pid": 5024,
+      "tid": 6501,
+      "nearby_audio": []
+    },
+    {
+      "time": "2026-12-19T13:16:46.298",
+      "pid": 16816,
+      "tid": 17637,
+      "nearby_audio": [
+        {
+          "event": "track_pause",
+          "offset_ms": -15214
+        },
+        {
+          "event": "track_flush",
+          "offset_ms": -14638
+        },
+        {
+          "event": "track_start",
+          "offset_ms": -14558
+        },
+        {
+          "event": "track_pause",
+          "offset_ms": -14296
+        },
+        {
+          "event": "track_flush",
+          "offset_ms": -14256
+        },
+        {
+          "event": "track_start",
+          "offset_ms": -14254
+        },
+        {
+          "event": "track_pause",
+          "offset_ms": -13914
+        },
+        {
+          "event": "track_flush",
+          "offset_ms": -13591
+        },
+        {
+          "event": "track_start",
+          "offset_ms": -13517
+        },
+        {
+          "event": "track_pause",
+          "offset_ms": -12760
+        },
+        {
+          "event": "track_flush",
+          "offset_ms": -12095
+        },
+        {
+          "event": "track_start",
+          "offset_ms": -12000
+        },
+        {
+          "event": "track_pause",
+          "offset_ms": -11218
+        },
+        {
+          "event": "track_flush",
+          "offset_ms": -10666
+        },
+        {
+          "event": "track_start",
+          "offset_ms": -10593
+        },
+        {
+          "event": "track_pause",
+          "offset_ms": -10583
+        },
+        {
+          "event": "track_flush",
+          "offset_ms": -9981
+        },
+        {
+          "event": "track_start",
+          "offset_ms": -9903
+        },
+        {
+          "event": "track_pause",
+          "offset_ms": -8558
+        },
+        {
+          "event": "track_flush",
+          "offset_ms": -8518
+        },
+        {
+          "event": "track_start",
+          "offset_ms": -8517
+        },
+        {
+          "event": "track_pause",
+          "offset_ms": -7885
+        },
+        {
+          "event": "track_flush",
+          "offset_ms": -7771
+        },
+        {
+          "event": "track_start",
+          "offset_ms": -7770
+        }
+      ]
+    }
+  ],
+  "note": "Negative offsets precede the stack check. Logs are bounded and may omit events."
+}

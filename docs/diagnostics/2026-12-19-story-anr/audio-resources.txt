@@ -1,0 +1,60 @@
+# dumpsys audio | focus events | client identifiers omitted
+12-19 13:14:22:762 requestAudioFocus() from uid/pid 10593/16816 AA=USAGE_MEDIA/CONTENT_TYPE_MOVIE callingPack=tv.danmaku.bili req=1 flags=0x3 sdk=35
+12-19 13:14:30:972 abandonAudioFocus() from uid/pid 10593/16816 callingPack=tv.danmaku.bili
+12-19 13:15:21:989 requestAudioFocus() from uid/pid 10593/16816 AA=USAGE_MEDIA/CONTENT_TYPE_MOVIE callingPack=tv.danmaku.bili req=1 flags=0x3 sdk=35
+12-19 13:15:40:788 abandonAudioFocus() from uid/pid 10593/16816 callingPack=tv.danmaku.bili
+12-19 13:15:40:802 requestAudioFocus() from uid/pid 10593/16816 AA=USAGE_MEDIA/CONTENT_TYPE_MOVIE callingPack=tv.danmaku.bili req=1 flags=0x3 sdk=35
+12-19 13:16:11:505 abandonAudioFocus() from uid/pid 10593/16816 callingPack=tv.danmaku.bili
+12-19 13:16:11:910 requestAudioFocus() from uid/pid 10593/16816 AA=USAGE_MEDIA/CONTENT_TYPE_MOVIE callingPack=tv.danmaku.bili req=1 flags=0x3 sdk=35
+12-19 13:16:14:999 abandonAudioFocus() from uid/pid 10593/16816 callingPack=tv.danmaku.bili
+12-19 13:16:15:010 requestAudioFocus() from uid/pid 10593/16816 AA=USAGE_MEDIA/CONTENT_TYPE_MOVIE callingPack=tv.danmaku.bili req=1 flags=0x3 sdk=35
+12-19 13:16:32:016 abandonAudioFocus() from uid/pid 10593/16816 callingPack=tv.danmaku.bili
+12-19 13:16:32:023 requestAudioFocus() from uid/pid 10593/16816 AA=USAGE_MEDIA/CONTENT_TYPE_MOVIE callingPack=tv.danmaku.bili req=1 flags=0x3 sdk=35
+12-19 13:16:32:398 abandonAudioFocus() from uid/pid 10593/16816 callingPack=tv.danmaku.bili
+12-19 13:16:32:404 requestAudioFocus() from uid/pid 10593/16816 AA=USAGE_MEDIA/CONTENT_TYPE_MOVIE callingPack=tv.danmaku.bili req=1 flags=0x3 sdk=35
+12-19 13:16:32:689 abandonAudioFocus() from uid/pid 10593/16816 callingPack=tv.danmaku.bili
+12-19 13:16:32:699 requestAudioFocus() from uid/pid 10593/16816 AA=USAGE_MEDIA/CONTENT_TYPE_MOVIE callingPack=tv.danmaku.bili req=1 flags=0x3 sdk=35
+12-19 13:16:33:553 abandonAudioFocus() from uid/pid 10593/16816 callingPack=tv.danmaku.bili
+12-19 13:16:33:559 requestAudioFocus() from uid/pid 10593/16816 AA=USAGE_MEDIA/CONTENT_TYPE_MOVIE callingPack=tv.danmaku.bili req=1 flags=0x3 sdk=35
+12-19 13:16:35:080 abandonAudioFocus() from uid/pid 10593/16816 callingPack=tv.danmaku.bili
+12-19 13:16:35:503 requestAudioFocus() from uid/pid 10593/16816 AA=USAGE_MEDIA/CONTENT_TYPE_MOVIE callingPack=tv.danmaku.bili req=1 flags=0x3 sdk=35
+12-19 13:16:35:728 abandonAudioFocus() from uid/pid 10593/16816 callingPack=tv.danmaku.bili
+12-19 13:16:35:738 requestAudioFocus() from uid/pid 10593/16816 AA=USAGE_MEDIA/CONTENT_TYPE_MOVIE callingPack=tv.danmaku.bili req=1 flags=0x3 sdk=35
+12-19 13:16:37:746 abandonAudioFocus() from uid/pid 10593/16816 callingPack=tv.danmaku.bili
+12-19 13:16:37:751 requestAudioFocus() from uid/pid 10593/16816 AA=USAGE_MEDIA/CONTENT_TYPE_MOVIE callingPack=tv.danmaku.bili req=1 flags=0x3 sdk=35
+12-19 13:16:38:426 abandonAudioFocus() from uid/pid 10593/16816 callingPack=tv.danmaku.bili
+12-19 13:16:38:435 requestAudioFocus() from uid/pid 10593/16816 AA=USAGE_MEDIA/CONTENT_TYPE_MOVIE callingPack=tv.danmaku.bili req=1 flags=0x3 sdk=35
+12-19 13:16:57:613 focus owner: [omitted] in uid: 10593 pack: tv.danmaku.bili event:  died
+
+# dumpsys media.audio_flinger | selected columns, same process
+# date time event track pid/uid session state
+12-19 13:14:22.891 AT::add 9620 16816/10593 12848 r
+12-19 13:14:31.184 AT::remove 9620 16816/10593 12848 P
+12-19 13:15:22.064 AT::add 9620 16816/10593 12848 r
+12-19 13:16:11.692 AT::remove 9620 16816/10593 12848 P
+12-19 13:16:11.940 AT::add 9620 16816/10593 12848 r
+12-19 13:16:31.291 AT::remove 9620 16816/10593 12848 P
+12-19 13:16:31.737 AT::add 9620 16816/10593 12848 r
+12-19 13:16:32.611 AT::remove 9620 16816/10593 12848 P
+12-19 13:16:32.779 AT::add 9620 16816/10593 12848 r
+12-19 13:16:33.772 AT::remove 9620 16816/10593 12848 P
+12-19 13:16:34.296 AT::add 9620 16816/10593 12848 r
+12-19 13:16:35.292 AT::remove 9620 16816/10593 12848 P
+12-19 13:16:35.703 AT::add 9620 16816/10593 12848 r
+12-19 13:16:35.932 AT::remove 9620 16816/10593 12848 P
+12-19 13:16:36.391 AT::add 9620 16816/10593 12848 r
+12-19 13:16:48.582 AT::remove 9620 16816/10593 12848 A
+12-19 13:16:57.616 removeTrack_l 9620 16816/10593 12848 T
+
+# dumpsys media.resource_manager | PID 16816, client identifiers omitted
+Pid: 16816
+12-19 13:16:57 removeResource(pid 16816, uid 10593)
+12-19 13:16:57 overridePid(originalPid 16816, newPid -1)
+12-19 13:15:21 addResource(pid 16816, uid 10593, resources battery/hw-video-codec:[]:1 )
+12-19 13:14:33 removeResource(pid 16816, uid 10593, resources battery/hw-video-codec:[]:1 )
+12-19 13:14:22 addResource(pid 16816, uid 10593, resources battery/hw-video-codec:[]:1 )
+12-19 13:14:22 addResource(pid 16816, uid 10593, resources graphic-memory/unspecified:[]:0 )
+12-19 13:14:22 addResource(pid 16816, uid 10593, resources non-secure-codec/hw-video-codec:[]:1 )
+12-19 13:14:22 reclaimResourcesFromClientsPendingRemoval(pid 16816)
+PID[16816]: { Peak Pixels: 2073600 }
+PID[16816]: Peak Codec Usage: { VideoDec[ HW: 1 ] }

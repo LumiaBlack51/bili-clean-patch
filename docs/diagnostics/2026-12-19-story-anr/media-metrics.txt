@@ -1,0 +1,121 @@
+# dumpsys media.metrics | tv.danmaku.bili | 2026-12-19 UTC+08:00
+# Package-associated records, including system focus events for this package. Codec key prefix android.media.mediacodec. removed.
+# Session and device IDs, client object names, serialized DRM fields and nonces omitted. Tags, timestamps and numeric values as reported.
+12-19 13:14:14.827 mediadrm.errored api=initCheck cdm_err=0 error_code=0 error_context=0 frontend=1 oem_err=0 scheme=
+12-19 13:14:15.051 mediadrm.errored api=initCheck cdm_err=0 error_code=0 error_context=0 frontend=1 oem_err=0 scheme=
+12-19 13:14:15.055 mediadrm.created frontend=1 scheme=Widevine Content Protection
+12-19 13:14:15.100 mediadrm description=Widevine CDM vendor=com.google.android.widevine
+12-19 13:14:15.399 mediadrm.errored api=initCheck cdm_err=0 error_code=0 error_context=0 frontend=1 oem_err=0 scheme=
+12-19 13:14:15.492 mediadrm.created frontend=1 scheme=Widevine Content Protection
+12-19 13:14:15.537 mediadrm description=Widevine CDM vendor=com.google.android.widevine
+12-19 13:14:18.281 mediadrm.errored api=initCheck cdm_err=0 error_code=0 error_context=0 frontend=1 oem_err=0 scheme=
+12-19 13:14:18.362 mediadrm.created frontend=1 scheme=Widevine Content Protection
+12-19 13:14:18.362 mediadrm description=Widevine CDM vendor=com.google.android.widevine
+12-19 13:14:22.729 audio.track.12848 event#=server.ctor internalTrackId=9620 streamType=AUDIO_STREAM_MUSIC
+12-19 13:14:22.729 audio.flinger event#=server.ctor
+12-19 13:14:22.732 audio.track.12848 channelMask=3 contentType=AUDIO_CONTENT_TYPE_UNKNOWN effective.playback.pitch=1.000000e+00 effective.playback.speed=1.000000e+00 effective.sampleRate=44100 encoding=AUDIO_FORMAT_PCM_16_BIT event#=create flags=AUDIO_OUTPUT_FLAG_DEEP_BUFFER frameCount=10608 originalFlags=AUDIO_OUTPUT_FLAG_DEEP_BUFFER playback.pitch=1.000000e+00 playback.speed=1.000000e+00 sampleRate=44100 state=STATE_STOPPED status#=0 threadId=37 trackId=12848 usage=AUDIO_USAGE_MEDIA
+12-19 13:14:22.733 audio.track.12848 event#=setPlayerIId
+12-19 13:14:22.734 audio.track.12848 event#=setVolume
+12-19 13:14:22.734 audio.track.12848 event#=pause executionTimeNs=49011 state=STATE_STOPPED
+12-19 13:14:22.761 audio.service.focus callingPackage=tv.danmaku.bili event#=requestAudioFocus flags=3
+12-19 13:14:22.762 audio.focus callingPackage=tv.danmaku.bili event#=requestAudioFocus flags=3 focusChangeHint=AUDIOFOCUS_GAIN
+12-19 13:14:22.894 audio.track.12848 callerName=java event#=start executionTimeNs=76304219 state=STATE_ACTIVE status#=0
+12-19 13:14:22.894 audio.track.12848 event#=setVolume
+12-19 13:14:30.972 audio.service.focus callingPackage=tv.danmaku.bili event#=abandonAudioFocus
+12-19 13:14:30.972 audio.focus callingPackage=tv.danmaku.bili event#=abandonAudioFocus
+12-19 13:14:30.984 audio.track.12848 event#=pause executionTimeNs=687344 state=STATE_PAUSED
+12-19 13:15:21.989 audio.service.focus callingPackage=tv.danmaku.bili event#=requestAudioFocus flags=3
+12-19 13:15:21.989 audio.focus callingPackage=tv.danmaku.bili event#=requestAudioFocus flags=3 focusChangeHint=AUDIOFOCUS_GAIN
+12-19 13:15:22.069 audio.track.12848 callerName=java event#=start executionTimeNs=81084531 state=STATE_ACTIVE status#=0
+12-19 13:15:27.500 codec app-max-input-size=0 array-mode=1 codec=OMX.qcom.video.decoder.hevc codec-max-input-size=15552512 component-color-format=0 config-color-range=2 config-color-standard=4 config-color-transfer=3 encoder=0 flush-count=0 hdr-format=0 hdr-static-info=0 hdr10-plus-info=0 height=720 latency.avg=6150165 latency.max=52584063 latency.min=464815 latency.n=32 latency.unknown=418 lifetimeMs=64764 low-latency.first-frame=-1 low-latency.off=0 low-latency.on=0 maxheight=2160 maxwidth=3840 mime=video/hevc mode=video operation-mode=1 output-surface=1 parsed-color-range=2 parsed-color-standard=1 parsed-color-transfer=3 pixel-format=2141391878 priority=0 profile=1 resolution-change-count=1 rotation-degrees=0 set-surface-count=0 tunneled=0 used-max-input-size=81446 vencode.bytes=450 vencode.durationUs=14966688 vencode.frames=450 video.input.bytes=432397 video.input.frames=483 width=1280
+12-19 13:15:40.767 audio.track.12848 event#=pause executionTimeNs=799584 state=STATE_PAUSED
+12-19 13:15:40.788 audio.service.focus callingPackage=tv.danmaku.bili event#=abandonAudioFocus
+12-19 13:15:40.788 audio.focus callingPackage=tv.danmaku.bili event#=abandonAudioFocus
+12-19 13:15:40.803 audio.service.focus callingPackage=tv.danmaku.bili event#=requestAudioFocus flags=3
+12-19 13:15:40.803 audio.focus callingPackage=tv.danmaku.bili event#=requestAudioFocus flags=3 focusChangeHint=AUDIOFOCUS_GAIN
+12-19 13:15:40.807 audio.track.12848 event#=flush executionTimeNs=63907 state=STATE_FLUSHED
+12-19 13:15:40.808 audio.track.12848 callerName=java event#=start executionTimeNs=854532 state=STATE_ACTIVE status#=0
+12-19 13:15:40.890 codec app-max-input-size=0 array-mode=0 codec=OMX.qcom.video.decoder.hevc codec-max-input-size=0 component-color-format=0 config-color-range=2 config-color-standard=4 config-color-transfer=3 encoder=0 flush-count=2 hdr-format=0 hdr-static-info=0 hdr10-plus-info=0 height=720 latency.avg=3959974 latency.max=52584063 latency.min=464815 latency.n=61 latency.unknown=788 lifetimeMs=78154 low-latency.first-frame=-1 low-latency.off=0 low-latency.on=0 maxheight=2160 maxwidth=3840 mime=video/hevc mode=video operation-mode=1 output-surface=0 parsed-color-range=2 parsed-color-standard=1 parsed-color-transfer=3 pixel-format=2141391878 priority=0 profile=1 resolution-change-count=1 rotation-degrees=0 set-surface-count=0 tunneled=0 used-max-input-size=116226 vencode.bytes=399 vencode.durationUs=13266688 vencode.frames=399 video.input.bytes=1064688 video.input.frames=408 width=1280
+12-19 13:15:45.804 codec app-max-input-size=0 array-mode=0 codec=OMX.qcom.video.decoder.hevc codec-max-input-size=0 component-color-format=0 config-color-range=2 config-color-standard=4 config-color-transfer=3 encoder=0 flush-count=0 hdr-format=0 hdr-static-info=0 hdr10-plus-info=0 height=720 latency.avg=3959974 latency.max=52584063 latency.min=464815 latency.n=61 latency.unknown=908 lifetimeMs=83067 low-latency.first-frame=-1 low-latency.off=0 low-latency.on=0 maxheight=2160 maxwidth=3840 mime=video/hevc mode=video operation-mode=1 output-surface=0 parsed-color-range=2 parsed-color-standard=1 parsed-color-transfer=3 pixel-format=2141391878 priority=0 profile=1 resolution-change-count=1 rotation-degrees=0 set-surface-count=0 tunneled=0 used-max-input-size=245774 vencode.bytes=120 vencode.durationUs=4958313 vencode.frames=120 video.input.bytes=963339 video.input.frames=143 width=1280
+12-19 13:16:11.227 audio.track.12848 event#=pause executionTimeNs=767968 state=STATE_PAUSED
+12-19 13:16:11.269 audio.track.12848 event#=flush executionTimeNs=90937 state=STATE_FLUSHED
+12-19 13:16:11.271 audio.track.12848 callerName=java event#=start executionTimeNs=2758281 state=STATE_ACTIVE status#=0
+12-19 13:16:11.480 audio.track.12848 event#=pause executionTimeNs=665312 state=STATE_PAUSED
+12-19 13:16:11.505 audio.service.focus callingPackage=tv.danmaku.bili event#=abandonAudioFocus
+12-19 13:16:11.505 audio.focus callingPackage=tv.danmaku.bili event#=abandonAudioFocus
+12-19 13:16:11.911 audio.service.focus callingPackage=tv.danmaku.bili event#=requestAudioFocus flags=3
+12-19 13:16:11.911 audio.focus callingPackage=tv.danmaku.bili event#=requestAudioFocus flags=3 focusChangeHint=AUDIOFOCUS_GAIN
+12-19 13:16:11.942 audio.track.12848 callerName=java event#=start executionTimeNs=71142657 state=STATE_ACTIVE status#=0
+12-19 13:16:14.962 audio.track.12848 event#=pause executionTimeNs=1267448 state=STATE_PAUSED
+12-19 13:16:14.999 audio.service.focus callingPackage=tv.danmaku.bili event#=abandonAudioFocus
+12-19 13:16:14.999 audio.focus callingPackage=tv.danmaku.bili event#=abandonAudioFocus
+12-19 13:16:15.002 audio.track.12848 event#=flush executionTimeNs=84740 state=STATE_FLUSHED
+12-19 13:16:15.003 audio.track.12848 callerName=java event#=start executionTimeNs=1151823 state=STATE_ACTIVE status#=0
+12-19 13:16:15.010 audio.service.focus callingPackage=tv.danmaku.bili event#=requestAudioFocus flags=3
+12-19 13:16:15.010 audio.focus callingPackage=tv.danmaku.bili event#=requestAudioFocus flags=3 focusChangeHint=AUDIOFOCUS_GAIN
+12-19 13:16:31.084 audio.track.12848 event#=pause executionTimeNs=682969 state=STATE_PAUSED
+12-19 13:16:31.660 audio.track.12848 event#=flush executionTimeNs=282448 state=STATE_FLUSHED
+12-19 13:16:31.740 audio.track.12848 callerName=java event#=start executionTimeNs=79924010 state=STATE_ACTIVE status#=0
+12-19 13:16:32.002 audio.track.12848 event#=pause executionTimeNs=512657 state=STATE_PAUSED
+12-19 13:16:32.016 audio.service.focus callingPackage=tv.danmaku.bili event#=abandonAudioFocus
+12-19 13:16:32.016 audio.focus callingPackage=tv.danmaku.bili event#=abandonAudioFocus
+12-19 13:16:32.023 audio.service.focus callingPackage=tv.danmaku.bili event#=requestAudioFocus flags=3
+12-19 13:16:32.023 audio.focus callingPackage=tv.danmaku.bili event#=requestAudioFocus flags=3 focusChangeHint=AUDIOFOCUS_GAIN
+12-19 13:16:32.042 audio.track.12848 event#=flush executionTimeNs=63386 state=STATE_FLUSHED
+12-19 13:16:32.044 audio.track.12848 callerName=java event#=start executionTimeNs=1077031 state=STATE_ACTIVE status#=0
+12-19 13:16:32.384 audio.track.12848 event#=pause executionTimeNs=594896 state=STATE_PAUSED
+12-19 13:16:32.399 audio.service.focus callingPackage=tv.danmaku.bili event#=abandonAudioFocus
+12-19 13:16:32.400 audio.focus callingPackage=tv.danmaku.bili event#=abandonAudioFocus
+12-19 13:16:32.404 audio.service.focus callingPackage=tv.danmaku.bili event#=requestAudioFocus flags=3
+12-19 13:16:32.405 audio.focus callingPackage=tv.danmaku.bili event#=requestAudioFocus flags=3 focusChangeHint=AUDIOFOCUS_GAIN
+12-19 13:16:32.689 audio.service.focus callingPackage=tv.danmaku.bili event#=abandonAudioFocus
+12-19 13:16:32.690 audio.focus callingPackage=tv.danmaku.bili event#=abandonAudioFocus
+12-19 13:16:32.700 audio.service.focus callingPackage=tv.danmaku.bili event#=requestAudioFocus flags=3
+12-19 13:16:32.700 audio.focus callingPackage=tv.danmaku.bili event#=requestAudioFocus flags=3 focusChangeHint=AUDIOFOCUS_GAIN
+12-19 13:16:32.707 audio.track.12848 event#=flush executionTimeNs=269687 state=STATE_FLUSHED
+12-19 13:16:32.781 audio.track.12848 callerName=java event#=start executionTimeNs=70856562 state=STATE_ACTIVE status#=0
+12-19 13:16:33.538 audio.track.12848 event#=pause executionTimeNs=728385 state=STATE_PAUSED
+12-19 13:16:33.553 audio.service.focus callingPackage=tv.danmaku.bili event#=abandonAudioFocus
+12-19 13:16:33.553 audio.focus callingPackage=tv.danmaku.bili event#=abandonAudioFocus
+12-19 13:16:33.559 audio.service.focus callingPackage=tv.danmaku.bili event#=requestAudioFocus flags=3
+12-19 13:16:33.559 audio.focus callingPackage=tv.danmaku.bili event#=requestAudioFocus flags=3 focusChangeHint=AUDIOFOCUS_GAIN
+12-19 13:16:34.203 audio.track.12848 event#=flush executionTimeNs=385313 state=STATE_FLUSHED
+12-19 13:16:34.298 audio.track.12848 callerName=java event#=start executionTimeNs=94524375 state=STATE_ACTIVE status#=0
+12-19 13:16:35.080 audio.track.12848 event#=pause executionTimeNs=1413698 state=STATE_PAUSED
+12-19 13:16:35.080 audio.service.focus callingPackage=tv.danmaku.bili event#=abandonAudioFocus
+12-19 13:16:35.080 audio.focus callingPackage=tv.danmaku.bili event#=abandonAudioFocus
+12-19 13:16:35.503 audio.service.focus callingPackage=tv.danmaku.bili event#=requestAudioFocus flags=3
+12-19 13:16:35.503 audio.focus callingPackage=tv.danmaku.bili event#=requestAudioFocus flags=3 focusChangeHint=AUDIOFOCUS_GAIN
+12-19 13:16:35.632 audio.track.12848 event#=flush executionTimeNs=310469 state=STATE_FLUSHED
+12-19 13:16:35.705 audio.track.12848 callerName=java event#=start executionTimeNs=73343958 state=STATE_ACTIVE status#=0
+12-19 13:16:35.715 audio.track.12848 event#=pause executionTimeNs=483073 state=STATE_PAUSED
+12-19 13:16:35.728 audio.service.focus callingPackage=tv.danmaku.bili event#=abandonAudioFocus
+12-19 13:16:35.729 audio.focus callingPackage=tv.danmaku.bili event#=abandonAudioFocus
+12-19 13:16:35.748 audio.service.focus callingPackage=tv.danmaku.bili event#=requestAudioFocus flags=3
+12-19 13:16:35.748 audio.focus callingPackage=tv.danmaku.bili event#=requestAudioFocus flags=3 focusChangeHint=AUDIOFOCUS_GAIN
+12-19 13:16:36.016 codec app-max-input-size=0 array-mode=0 codec=OMX.qcom.video.decoder.hevc codec-max-input-size=0 component-color-format=0 config-color-range=2 config-color-standard=4 config-color-transfer=3 encoder=0 flush-count=21 hdr-format=0 hdr-static-info=0 hdr10-plus-info=0 height=720 latency.avg=2607476 latency.max=52584063 latency.min=464815 latency.n=120 latency.unknown=2326 lifetimeMs=133280 low-latency.first-frame=-1 low-latency.off=0 low-latency.on=0 maxheight=2160 maxwidth=3840 mime=video/hevc mode=video operation-mode=1 output-surface=0 parsed-color-range=2 parsed-color-standard=1 parsed-color-transfer=3 pixel-format=2141391878 priority=0 profile=1 resolution-change-count=1 rotation-degrees=0 set-surface-count=0 tunneled=0 used-max-input-size=321365 vencode.bytes=1475 vencode.durationUs=30041688 vencode.frames=1475 video.input.bytes=22892395 video.input.frames=1671 width=1280
+12-19 13:16:36.317 audio.track.12848 event#=flush executionTimeNs=139479 state=STATE_FLUSHED
+12-19 13:16:36.395 audio.track.12848 callerName=java event#=start executionTimeNs=77596771 state=STATE_ACTIVE status#=0
+12-19 13:16:37.740 audio.track.12848 event#=pause executionTimeNs=596145 state=STATE_PAUSED
+12-19 13:16:37.746 audio.service.focus callingPackage=tv.danmaku.bili event#=abandonAudioFocus
+12-19 13:16:37.746 audio.focus callingPackage=tv.danmaku.bili event#=abandonAudioFocus
+12-19 13:16:37.751 audio.service.focus callingPackage=tv.danmaku.bili event#=requestAudioFocus flags=3
+12-19 13:16:37.751 audio.focus callingPackage=tv.danmaku.bili event#=requestAudioFocus flags=3 focusChangeHint=AUDIOFOCUS_GAIN
+12-19 13:16:37.780 audio.track.12848 event#=flush executionTimeNs=83906 state=STATE_FLUSHED
+12-19 13:16:37.781 audio.track.12848 callerName=java event#=start executionTimeNs=698750 state=STATE_ACTIVE status#=0
+12-19 13:16:37.852 codec app-max-input-size=0 array-mode=0 codec=OMX.qcom.video.decoder.hevc codec-max-input-size=0 component-color-format=0 config-color-range=2 config-color-standard=4 config-color-transfer=3 encoder=0 flush-count=2 hdr-format=0 hdr-static-info=0 hdr10-plus-info=0 height=720 latency.avg=2522124 latency.max=52584063 latency.min=14980 latency.n=125 latency.unknown=2371 lifetimeMs=135117 low-latency.first-frame=-1 low-latency.off=0 low-latency.on=0 maxheight=2160 maxwidth=3840 mime=video/hevc mode=video operation-mode=1 output-surface=0 parsed-color-range=2 parsed-color-standard=1 parsed-color-transfer=3 pixel-format=2141391878 priority=0 profile=1 resolution-change-count=1 rotation-degrees=0 set-surface-count=0 tunneled=0 used-max-input-size=161140 vencode.bytes=50 vencode.durationUs=2300000 vencode.frames=50 video.input.bytes=737774 video.input.frames=82 width=1280
+12-19 13:16:38.413 audio.track.12848 event#=pause executionTimeNs=622917 state=STATE_PAUSED
+12-19 13:16:38.426 audio.service.focus callingPackage=tv.danmaku.bili event#=abandonAudioFocus
+12-19 13:16:38.426 audio.focus callingPackage=tv.danmaku.bili event#=abandonAudioFocus
+12-19 13:16:38.435 audio.service.focus callingPackage=tv.danmaku.bili event#=requestAudioFocus flags=3
+12-19 13:16:38.435 audio.focus callingPackage=tv.danmaku.bili event#=requestAudioFocus flags=3 focusChangeHint=AUDIOFOCUS_GAIN
+12-19 13:16:38.527 audio.track.12848 event#=flush executionTimeNs=285938 state=STATE_FLUSHED
+12-19 13:16:38.528 audio.track.12848 callerName=java event#=start executionTimeNs=802344 state=STATE_ACTIVE status#=0
+12-19 13:16:38.546 codec app-max-input-size=0 array-mode=0 codec=OMX.qcom.video.decoder.hevc codec-max-input-size=0 component-color-format=0 config-color-range=2 config-color-standard=4 config-color-transfer=3 encoder=0 flush-count=3 hdr-format=0 hdr-static-info=0 hdr10-plus-info=0 height=720 latency.avg=2522124 latency.max=52584063 latency.min=14980 latency.n=125 latency.unknown=2393 lifetimeMs=135811 low-latency.first-frame=-1 low-latency.off=0 low-latency.on=0 maxheight=2160 maxwidth=3840 mime=video/hevc mode=video operation-mode=1 output-surface=0 parsed-color-range=2 parsed-color-standard=1 parsed-color-transfer=3 pixel-format=2141391878 priority=0 profile=1 resolution-change-count=1 rotation-degrees=0 set-surface-count=0 tunneled=0 used-max-input-size=238714 vencode.bytes=22 vencode.durationUs=700000 vencode.frames=22 video.input.bytes=431007 video.input.frames=56 width=1280
+12-19 13:16:57.790 mediadrm.errored api=initCheck cdm_err=0 error_code=0 error_context=0 frontend=1 oem_err=0 scheme=
+12-19 13:16:57.887 mediadrm.errored api=initCheck cdm_err=0 error_code=0 error_context=0 frontend=1 oem_err=0 scheme=
+12-19 13:16:57.888 mediadrm.created frontend=1 scheme=Widevine Content Protection
+12-19 13:16:57.911 mediadrm description=Widevine CDM vendor=com.google.android.widevine
+12-19 13:16:58.102 mediadrm.errored api=initCheck cdm_err=0 error_code=0 error_context=0 frontend=1 oem_err=0 scheme=
+12-19 13:16:58.183 mediadrm.created frontend=1 scheme=Widevine Content Protection
+12-19 13:16:58.201 mediadrm description=Widevine CDM vendor=com.google.android.widevine
