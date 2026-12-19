@@ -55,7 +55,16 @@ public final class HostModelTest extends Instrumentation {
                     if (types[i] == long.class) args[i] = 0L;
                     else if (types[i] == int.class) args[i] = 0;
                 }
-                if (entry.invoke(service, args) != null) throw new AssertionError("Pause ad not suppressed: " + entry.getName());
+                Object reply = entry.invoke(service, args);
+                if (entry.getName().equals("requestPausedPage")) {
+                    Class<?> contract = loader.loadClass("kntr.app.ad.base.protocol.biz.vd.pausedpage.IAdPausedPageRequestResult");
+                    if (!contract.isInstance(reply)) throw new AssertionError("Missing pause request result");
+                    if (contract.getMethod("getData").invoke(reply) != null ||
+                        !"NO_AD".equals(((Enum<?>) contract.getMethod("getResultType").invoke(reply)).name()))
+                        throw new AssertionError("Expected NO_AD with no pause data");
+                } else if (reply != null) {
+                    throw new AssertionError("Preloaded pause ad not suppressed");
+                }
                 pausedEntries++;
                 checks.append("PASS installed host pause-ad entry blocked: ").append(entry.getName()).append('\n');
             }

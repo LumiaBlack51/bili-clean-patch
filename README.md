@@ -1,6 +1,8 @@
 # bili-clean-patch（AVD 实验预览版）
 
-BiliClean 为 Android 版哔哩哔哩提供界面广告过滤、社区片段跳过和可选播放手势，独立于 PiliPlus。**0.5.2 适配官方 9.22.0（9220300，ARM64）**。[下载安装包与校验文件](https://github.com/LumiaBlack51/bili-clean-patch/releases/tag/v0.5.2) · [兼容性对照与测试记录](docs/host-9.22.0.md)
+BiliClean 为 Android 版哔哩哔哩提供界面广告过滤、社区片段跳过和可选播放手势，独立于 PiliPlus。**0.5.3 适配官方 9.22.0（9220300，ARM64）**。[下载安装包与校验文件](https://github.com/LumiaBlack51/bili-clean-patch/releases/tag/v0.5.3) · [兼容性对照与测试记录](docs/host-9.22.0.md)
+
+**0.5.3** 修复从搜索进入普通视频详情页后，播放中双击画面暂停导致的闪退。保留暂停广告过滤和原有手势设置。[修复与验证记录](docs/manual-and-pause-ads.md)
 
 **0.5.2** 默认开启[短剧引流推荐过滤](docs/short-drama.md)，只过滤首页和竖屏推荐，保留主动点开的内容。也包含 0.5.1 的[播放中断处理](docs/playback-interruptions.md)，在页面暂停或耳机断开时暂缓空降检查。此前的原生闪退仍在排查。
 
@@ -59,7 +61,7 @@ PowerShell 7.4+、JDK 17、Git、Android SDK（API 35、Build Tools 35.0.0、NDK
 
 脚本核验 CLI 和宿主 SHA-256，检查每个补丁的执行结果和最终包的 94 个原生库，使用 `local/avd-test.keystore` 生成测试签名。不得用手机备份的已改包 APK 替代原版输入。本次交付使用同一测试签名保持更新连续性；新建密钥会导致同包名无法覆盖更新。
 
-最终文件为 `local/BiliClean-0.5.2-bilibili-9.22.0-arm64.apk`。`candidate-9.22.0.apk` 只供对照诊断，请勿安装。
+最终文件为 `local/BiliClean-0.5.3-bilibili-9.22.0-arm64.apk`。`candidate-9.22.0.apk` 只供对照诊断，请勿安装。
 
 ## 验证和交付
 

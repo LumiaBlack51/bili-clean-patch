@@ -49,6 +49,23 @@ public class PlaybackControlsTest extends Instrumentation {
         getUiAutomation().injectInputEvent(down,true); getUiAutomation().injectInputEvent(up,true); down.recycle();up.recycle();
     }
     void doubleTap(float fraction) { Rect r=playerBounds(); float x=r.left+r.width()*fraction,y=r.top+r.height()*.70f;tap(x,y);SystemClock.sleep(85);tap(x,y);SystemClock.sleep(1100); }
+    void doubleTapCenter() {
+        Rect r = playerBounds();
+        // A busy details page can delay synchronous input acknowledgements past the double-tap timeout.
+        UiAutomation input = getUiAutomation();
+        for (int i=0; i<2; i++) {
+            long down = SystemClock.uptimeMillis();
+            for (int action : new int[]{MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP}) {
+                MotionEvent event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, r.centerX(), r.centerY(), 0);
+                event.setSource(InputDevice.SOURCE_TOUCHSCREEN);
+                try {
+                    if (!input.injectInputEvent(event, false)) throw new AssertionError("Touch injection failed");
+                } finally { event.recycle(); }
+                SystemClock.sleep(action == MotionEvent.ACTION_DOWN ? 40 : 85);
+            }
+        }
+        waitForIdleSync();
+    }
     void seek(long position) throws Exception { ui(() -> mediaType.getMethod("seekTo",long.class).invoke(player,position));SystemClock.sleep(1300); }
     void pause() { ui(() -> core("pause"));SystemClock.sleep(250); }
     void prepareGesturePosition() throws Exception {
@@ -218,7 +235,9 @@ public class PlaybackControlsTest extends Instrumentation {
         } finally {ui(()->setter.invoke(service,original));SystemClock.sleep(400);}
     }
     private boolean warm;
+    private boolean searchPause;
     @Override public void onCreate(Bundle args) {
+        searchPause = "true".equals(args.getString("searchPause"));
         warm = "true".equals(args.getString("warm")); super.onCreate(args);updateMode="true".equals(args.getString("update"));if(args.containsKey("installDownload"))installDownload=Long.parseLong(args.getString("installDownload"));start(); }
     void openDownloadedInstaller() {
         Bundle result=new Bundle();try {
@@ -270,15 +289,16 @@ public class PlaybackControlsTest extends Instrumentation {
         try {
             ClassLoader loader=getTargetContext().getClassLoader(); playback=loader.loadClass("app.revanced.bilibili.clean.CleanPlayback");
             mediaType=loader.loadClass("tv.danmaku.ijk.media.player.IMediaPlayer");previous=(Boolean)api("enabled");
-            ui(()->api("setEnabled",new Class<?>[]{boolean.class},true));
-            // Disable automatic skipping only in this AVD test, so gesture deltas are measurable.
-            getTargetContext().getSharedPreferences("clean_airborne_categories",0).edit().putString("sponsor","SHOW").putString("intro","SHOW").putString("outro","SHOW").commit();
+            ui(()->api("setEnabled",new Class<?>[]{boolean.class},!searchPause));
+            // Only the seek tests need to disable automatic skipping.
+            if (!searchPause) getTargetContext().getSharedPreferences("clean_airborne_categories",0).edit().putString("sponsor","SHOW").putString("intro","SHOW").putString("outro","SHOW").commit();
             if (warm) {
                 startActivitySync(new Intent().setClassName("tv.danmaku.bili", "tv.danmaku.bili.MainActivityV2")
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
                 SystemClock.sleep(6500);
             }
-            getTargetContext().startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("bilibili://video/BV1DuZFB8EZi")).setPackage("tv.danmaku.bili").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            String route = searchPause ? "bilibili://search?keyword=BV1DuZFB8EZi" : "bilibili://video/BV1DuZFB8EZi";
+            getTargetContext().startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(route)).setPackage("tv.danmaku.bili").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             long until=SystemClock.uptimeMillis()+60000;
             while(SystemClock.uptimeMillis()<until) {
                 ui(()->{player=ref("media");activity=(Activity)ref("owner");});
@@ -286,6 +306,30 @@ public class PlaybackControlsTest extends Instrumentation {
                 SystemClock.sleep(500);
             }
             check(player!=null&&activity!=null,"Native Bilibili player bound");SystemClock.sleep(4000);
+            if (searchPause) {
+                check(activity.getClass().getName().endsWith("UnitedBizDetailsActivity") && !playerBounds().isEmpty(),
+                    "Search opened the regular video details player");
+                check((Boolean)loader.loadClass("app.revanced.bilibili.clean.CleanPauseAds").getMethod("block").invoke(null),
+                    "Pause-ad filtering enabled");
+                if (!(Boolean)media("isPlaying")) ui(()->core("resume"));
+                until = SystemClock.uptimeMillis()+30000;
+                long initial = position();
+                while (position()<initial+1000 && SystemClock.uptimeMillis()<until) SystemClock.sleep(250);
+                check((Boolean)media("isPlaying") && position()>=initial+1000,"Video playing before native double tap");
+                doubleTapCenter();
+                SystemClock.sleep(1100);
+                check(!(Boolean)media("isPlaying"),"Native double tap pauses after search");
+                long paused = position();
+                SystemClock.sleep(1200);
+                check(Math.abs(position()-paused)<250 && !activity.isFinishing() && !activity.isDestroyed(),
+                    "Details remains open with playback paused");
+                doubleTapCenter();
+                SystemClock.sleep(1100);
+                check((Boolean)media("isPlaying"),"Native double tap resumes after filtered pause");
+                result.putString("results",report.toString());
+                finish(Activity.RESULT_OK,result);
+                return;
+            }
             pause();hapticDispatchFixture();prepareGesturePosition();
             check((Boolean)api("enabled"),"YouTube gestures remain enabled after controlled fixture");
             Rect ready=playerBounds();check(ready.width()>0&&ready.height()>0,"Real player touch bounds ready: "+ready.toShortString());
