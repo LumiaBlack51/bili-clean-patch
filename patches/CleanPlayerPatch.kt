@@ -21,6 +21,14 @@ object CleanPlayerPatch : BytecodePatch(setOf(PlayerOnPreparedFingerprint)) {
         val runtime = "Lapp/revanced/bilibili/clean/CleanPlayback;"
         fun host(type: String, name: String) = context.findClass(type)?.mutableClass?.methods
             ?.singleOrNull { it.name == name } ?: throw PatchException("Missing pinned player API: $type $name")
+        // Skip only the speculative mini-app warmup. The real mini-app launch path stays intact.
+        // This delayed job starts an extra JS engine and renderer even on a paused Story page.
+        val warmup = host("Lcom/bilibili/gripper/container/flash/miniruntime/PreheatMiniRuntimeXKt;",
+            "preheatMiniRuntimeX")
+        if (warmup.returnType != "V" || warmup.parameterTypes.joinToString("") !=
+            "Landroid/app/Application;Lcom/bilibili/lib/dd/GDeviceDecision;")
+            throw PatchException("Unexpected mini-app warmup signature")
+        warmup.addInstructions(0, "return-void")
         host("Lgl12;", "onPlayerClockChanged").addInstructions(0,
             "invoke-static/range {p0 .. p1}, $runtime->clock(Ljava/lang/Object;Ltv/danmaku/ijk/media/player/IMediaPlayer;)V")
         host("Lcom/bilibili/playerbizcommon/gesture/GestureService;", "bindPlayerContainer").addInstructions(0,
@@ -33,6 +41,11 @@ object CleanPlayerPatch : BytecodePatch(setOf(PlayerOnPreparedFingerprint)) {
             :native_gesture
             nop
         """.trimIndent())
+        // The native timelines use the player core. Our skip goes directly to IMediaPlayer.
+        val seek = host("Lhl12;", "seekTo")
+        if (seek.parameterTypes.joinToString("") != "IZ") throw PatchException("Unsupported seekTo signature")
+        seek.addInstructions(0,
+            "invoke-static/range {p0 .. p1}, $runtime->hostSeek(Ljava/lang/Object;I)V")
         host("Lhl12;", "t").addInstructions(0, """
             invoke-static/range {p0 .. p1}, $runtime->stateChanged(Ljava/lang/Object;I)Z
             move-result v0

@@ -69,6 +69,17 @@ Replace-Once "$java/patches/main/ApplicationDelegate.java" 'printLifecycle(activ
 Replace-Once 'patches/src/main/kotlin/app/revanced/patches/bilibili/misc/settings/patch/SettingsResourcePatch.kt' '"app.revanced.bilibili.settings.fragments.BiliRoamingSettingsFragment"' '"app.revanced.bilibili.clean.CleanSettingsFragment"'
 Replace-Once 'patches/src/main/kotlin/app/revanced/patches/bilibili/misc/settings/patch/SettingsResourcePatch.kt' '"@string/biliroaming_settings_title"' '"去广告与空降助手"'
 
+# Optional Qualcomm DSP device API for the SM8550 local audio encoder.
+Replace-Once 'patches/src/main/kotlin/app/revanced/patches/bilibili/misc/settings/patch/SettingsResourcePatch.kt' '        packageName = context.document["AndroidManifest.xml"].use { it["manifest"]["package"] }' @'
+        context.document["AndroidManifest.xml"].use { dom ->
+            dom["application"].appendChild("uses-native-library") {
+                this["android:name"] = "libcdsprpc.so"
+                this["android:required"] = "false"
+            }
+        }
+        packageName = context.document["AndroidManifest.xml"].use { it["manifest"]["package"] }
+'@
+
 $settings = @'
 object Settings {
     @JvmField val CleanAds = BooleanSetting(key = "clean_ads", defValue = true, onChange = { value, _ ->
@@ -116,6 +127,10 @@ Replace-Once "$java/settings/Settings.kt" '    @JvmField val CleanPaidPromotion 
 Replace-Once "$java/settings/Settings.kt" '    @JvmField val CleanShoppingBag = BooleanSetting(key = "clean_shopping_bag", defValue = true)' @'
     @JvmField val CleanShoppingBag = BooleanSetting(key = "clean_shopping_bag", defValue = true)
     @JvmField val CleanShortDrama = BooleanSetting(key = "clean_short_drama", defValue = true)
+'@
+Replace-Once "$java/settings/Settings.kt" '    @JvmField val CleanNotice = BooleanSetting(key = "clean_notice", defValue = true)' @'
+    @JvmField val CleanNotice = BooleanSetting(key = "clean_notice", defValue = true)
+    @JvmField val CleanLocalSponsor = BooleanSetting(key = "clean_local_sponsor", defValue = true)
 '@
 Replace-Once "$java/settings/Setting.kt" 'Accounts.userBlocked || (dependency != null && !dependency.get())' 'dependency != null && !dependency.get()'
 

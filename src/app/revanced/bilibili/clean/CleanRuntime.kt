@@ -30,11 +30,51 @@ object CleanRuntime {
     private val main = Handler(Looper.getMainLooper())
     private val network = Executors.newSingleThreadExecutor()
     private val engine = SkipEngine()
+    // Local intervals share the native timeline, but never become community records.
+    private val replay = ReplayGate()
+    private val localEngine = SkipEngine()
     private var player = WeakReference<IMediaPlayer>(null)
     private var activity = WeakReference<Activity>(null)
     private var marker: TextView? = null
     private var key = ""
     @Volatile private var epoch = 0L
+    private var fallback: (() -> Unit)? = null
+    private var localRunning = false
+    private var awaitingCommunity = false
+    private var recheck = false
+    @Volatile private var localEpoch = 0L
+    private val analysis = LocalAnalysisGate()
+
+    private fun stopLocal() {
+        localEpoch++
+        localRunning = false
+        analysis.reset()
+        fallback = null
+    }
+
+    private fun interruptLocal() {
+        if (awaitingCommunity || fallback != null || localRunning || localEngine.markers().isNotEmpty()) {
+            // A new community mark on resume takes priority over cached predictions.
+            epoch++
+            awaitingCommunity = false
+            recheck = true
+            localEngine.load(localEngine.select(key), emptyList(), 0)
+            Log.i("BiliClean", "SSN interrupted; confirm community before resume")
+        }
+        stopLocal()
+    }
+
+    private fun resetSelection() {
+        stopLocal()
+        awaitingCommunity = false
+        recheck = false
+        replay.unbind(SystemClock.uptimeMillis())
+        localEngine.reset()
+        engine.reset()
+        key = ""
+        epoch++
+    }
+
     private var status = "等待视频信息"
     private var failedSeek = false
     private val ui = AirborneUi()
@@ -45,6 +85,43 @@ object CleanRuntime {
     private var foreground = WeakReference<Activity>(null)
     private var audio: AudioManager? = null
     private val gate = PlaybackGate()
+    private var cachedDuration = 0L
+    private var cachedPosition = -1L
+    private var idleSince = 0L
+    private val pauseTimeout = Runnable {
+        if (gate.idle() && (fallback != null || localRunning)) interruptLocal()
+    }
+
+    fun boundTo(host: Activity, value: IMediaPlayer) =
+        player.get() === value && activity.get() === host
+
+    // Called on the UI thread by the active player only. Never post a second timer chain.
+    fun signal(value: IMediaPlayer, stateChange: Boolean = false) {
+        if (player.get() === value && foreground.get() === activity.get() &&
+            gate.wake(SystemClock.uptimeMillis(), stateChange)) schedule(if (stateChange) 100 else 0)
+    }
+
+    private fun rest() {
+        val now = SystemClock.uptimeMillis()
+        gate.sleep(now)
+        val nowElapsed = SystemClock.elapsedRealtime()
+        analysis.update(nowElapsed, false)
+        if (idleSince != 0L && now - idleSince >= 10000L && (fallback != null || localRunning))
+            interruptLocal()
+        if (idleSince == 0L) {
+            idleSince = now
+            main.postDelayed(pauseTimeout, 10000)
+            Log.i("BiliClean", "playback idle; timed media reads suspended")
+        }
+    }
+
+    private fun leaveRest() {
+        if (idleSince != 0L) {
+            Log.i("BiliClean", "playback idle ended ms=${SystemClock.uptimeMillis() - idleSince}")
+            idleSince = 0L
+            main.removeCallbacks(pauseTimeout)
+        }
+    }
     private val outputs = object : AudioDeviceCallback() {
         override fun onAudioDevicesRemoved(devices: Array<out AudioDeviceInfo>) {
             if (devices.any { it.isSink }) outputRemoved()
@@ -74,9 +151,14 @@ object CleanRuntime {
         if (activity.get() === host) detach()
     }
 
+    fun inForeground(host: Activity) = foreground.get() === host
+
     fun resumed(host: Activity) {
         foreground = WeakReference(host)
-        if (activity.get() === host) schedule(350)
+        if (activity.get() === host) {
+            gate.resume()
+            schedule(350)
+        }
     }
 
     fun canAccess(host: Activity, media: IMediaPlayer?): Boolean =
@@ -89,8 +171,16 @@ object CleanRuntime {
     fun onPrepared(value: IMediaPlayer) {
         main.post {
             val host = ApplicationDelegate.getTopActivity() ?: return@post
-            if (host.isDestroyed || host.isFinishing || !CleanPlayback.owns(host, value)) return@post
-            detach()
+            if (host.isDestroyed || host.isFinishing || !inForeground(host) ||
+                !CleanPlayback.owns(host, value)) return@post
+            if (boundTo(host, value)) {
+                signal(value, true)
+                return@post
+            }
+            val incoming = CleanMetadata.current(host)
+            val transfer = player.get() === value && incoming != null &&
+                key.startsWith("${av2bv(incoming.first)}:${incoming.second}:")
+            detach(transfer)
             player = WeakReference(value)
             activity = WeakReference(host)
             runCatching {
@@ -103,15 +193,17 @@ object CleanRuntime {
     }
 
     private fun suspendPolling() {
+        interruptLocal()
         main.removeCallbacks(tick)
-        gate.interrupted()
+        leaveRest()
+        gate.resume()
         CleanPlayback.clear()
         marker?.visibility = android.view.View.GONE
         manual?.visibility = android.view.View.GONE
         ui.clear()
     }
 
-    private fun detach() {
+    private fun detach(keepSelection: Boolean = false) {
         suspendPolling()
         runCatching { audio?.unregisterAudioDeviceCallback(outputs) }
         audio = null
@@ -122,10 +214,21 @@ object CleanRuntime {
         (manual?.parent as? ViewGroup)?.removeView(manual)
         manual = null
         pendingSeekUntil = 0L
-        engine.reset()
-        key = ""
-        epoch++
+        if (!keepSelection) {
+            cachedDuration = 0L
+            cachedPosition = -1L
+            resetSelection()
+        }
         failedSeek = false
+    }
+
+    fun viewerSeek(media: IMediaPlayer, target: Long) {
+        if (media !== player.get() || key.isEmpty() || target < 0) return
+        cachedPosition = target
+        replay.userSeek(target, SystemClock.uptimeMillis())
+        signal(media, true)
+        gate.interrupted()
+        Log.i("BiliClean", "timeline seek target=$target")
     }
 
     private fun identity(): Pair<String, Long>? {
@@ -145,54 +248,97 @@ object CleanRuntime {
                 return
             }
             try {
+                val airborne = Settings.CleanAirborne()
+                val gestures = CleanPlayback.enabled()
+                if (!airborne && !gestures) {
+                    if (key.isNotEmpty()) resetSelection()
+                    marker?.visibility = android.view.View.GONE
+                    manual?.visibility = android.view.View.GONE
+                    CleanPlayback.clear()
+                    ui.clear()
+                    return
+                }
                 val playing = media.isPlaying
-                if (!playing) gate.interrupted()
+                if (playing) leaveRest() else rest()
                 CleanPlayback.refresh(host, media, playing)
-                if (!Settings.CleanAirborne()) {
-                    if (key.isNotEmpty()) { key = ""; engine.reset(); epoch++ }
+                if (!airborne) {
+                    replay.reset()
+                    if (key.isNotEmpty()) resetSelection()
                     marker?.visibility = android.view.View.GONE
                     manual?.visibility = android.view.View.GONE
                     ui.clear()
-                    schedule(500)
+                    if (playing) schedule(500)
                     return
                 }
                 val id = identity()
                 if (id == null) {
-                    if (key.isNotEmpty()) { key = ""; engine.reset(); epoch++; ui.clear() }
+                    if (key.isNotEmpty()) { resetSelection(); ui.clear() }
                     marker?.visibility = android.view.View.GONE
                     manual?.visibility = android.view.View.GONE
-                    schedule(250)
+                    if (playing) schedule(250)
                     return
                 }
                 val source = AirborneConfig.source(host)
-                val selected = "${id.first}:${id.second}:$source"
-                val duration = media.duration
+                val localEnabled = Settings.CleanLocalSponsor()
+                val selected = "${id.first}:${id.second}:$source:$localEnabled"
+                val sameVideo = key == selected
+                if (!sameVideo) {
+                    cachedDuration = 0L
+                    cachedPosition = -1L
+                    ui.clear()
+                }
+                val duration = if (cachedDuration > 0L) cachedDuration else {
+                    if (!playing) return
+                    media.duration.also { cachedDuration = it }
+                }
                 if (duration <= 0) { schedule(500); return }
-                if (key != selected) {
+                if (key != selected || (recheck && playing)) {
+                    stopLocal()
+                    if (key != selected) {
+                        analysis.newVideo()
+                        replay.bind(id.first, id.second, SystemClock.uptimeMillis())
+                    }
+                    recheck = false
                     gate.interrupted()
                     key = selected
                     failedSeek = false
                     val generation = engine.select(selected)
+                    localEngine.select(selected)
                     val requestEpoch = ++epoch
                     ui.clear()
                     status = "读取片段标记…"
-                    fetch(id.first, id.second, generation, requestEpoch, duration, source)
+                    awaitingCommunity = true
+                    fetch(id.first, id.second, generation, requestEpoch, duration, source,
+                        localEnabled && LocalAnalysisGate.automatic(AirborneConfig.mode(host, "sponsor")))
                 }
-                val position = media.currentPosition
-                val segment = engine.at(position, gate.advancing(playing, position),
-                    !failedSeek && android.os.SystemClock.uptimeMillis() >= pendingSeekUntil) {
-                    AirborneConfig.mode(host, it.category)
+                val position = if (playing) media.currentPosition.also { cachedPosition = it } else cachedPosition
+                val uptime = SystemClock.uptimeMillis()
+                val holding = replay.hold(ui.isScrubbing(), position, uptime)
+                val advancing = gate.advancing(playing && !holding, position)
+                if (fallback != null || localRunning) {
+                    val now = SystemClock.elapsedRealtime()
+                    analysis.update(now, advancing)
+                    if (analysis.release(now)) interruptLocal()
+                    if (!localRunning && analysis.stable(now)) fallback?.invoke()
                 }
-                if (segment != null) seek(host, media, segment, true)
+                val local = localEnabled && engine.markers().isEmpty() && localEngine.markers().isNotEmpty()
+                val active = if (local) localEngine else engine
+                if (advancing) replay.advanced(position, uptime, active.markers())
+                val canSeek = !failedSeek && uptime >= pendingSeekUntil
+                val segment = active.at(position, advancing, canSeek) {
+                    if (replay.protects(it)) SkipEngine.Mode.SHOW else AirborneConfig.mode(host, it.category)
+                }
+                if (segment != null) seek(host, media, segment, automatic = true, background = local)
                 showManual(host, media, position)
                 // A host title/progress-view failure must not prevent the actionable button.
-                val controlsVisible = runCatching { ui.update(host, engine.markers(), duration) }
+                val controlsVisible = runCatching { ui.update(host, active.markers(), duration, local) }
                     .onFailure { Log.w("BiliClean", "marker-ui type=${it.javaClass.simpleName}") }
                     .getOrDefault(false)
-                if (controlsVisible) showMarker(host) else marker?.visibility = android.view.View.GONE
+                if (controlsVisible && !local) showMarker(host) else marker?.visibility = android.view.View.GONE
+                if (!playing) return
             } catch (e: Exception) {
-                gate.interrupted()
-                schedule(1000)
+                // A released player must not be retried on a one-second error loop.
+                rest()
                 status = "播放器暂不可用"
                 Log.w("BiliClean", "player-state type=${e.javaClass.simpleName}")
                 return
@@ -201,7 +347,7 @@ object CleanRuntime {
         }
     }
 
-    private fun fetch(bvid: String, cid: Long, generation: Long, requestEpoch: Long, duration: Long, source: String) {
+    private fun fetch(bvid: String, cid: Long, generation: Long, requestEpoch: Long, duration: Long, source: String, localEnabled: Boolean) {
         network.execute {
             val reply = try {
                 AirborneSources.query(source, { requestEpoch == epoch }) { host ->
@@ -211,15 +357,66 @@ object CleanRuntime {
                 Log.w("BiliClean", "fetch-failed type=${e.javaClass.simpleName}")
                 null
             }
+            val confirmed = if (LocalAnalysisGate.eligible(localEnabled, reply)) {
+                try {
+                    LocalAnalysisGate.confirmedEmpty(source, reply, { requestEpoch == epoch }) { host ->
+                        readSegments(host, bvid, cid, duration)
+                    }
+                } catch (e: Exception) {
+                    Log.w("BiliClean", "SSN community check failed type=${e.javaClass.simpleName}")
+                    false
+                }
+            } else false
             main.post {
                 val result = reply?.segments.orEmpty()
                 if (requestEpoch == epoch && engine.load(generation, result, duration)) {
+                    awaitingCommunity = false
                     status = when {
                         reply == null -> "标记读取失败，正常播放不受影响"
                         result.isEmpty() -> "此视频暂无匹配的片段标记"
                         else -> "${result.size} 个片段标记 · ${reply.host}"
                     }
                     Log.i("BiliClean", "markers video=$bvid:$cid count=${result.size} status=$status")
+                    Log.i("BiliClean", "SSN community-empty=$confirmed enabled=$localEnabled marked=${result.size}")
+                    if (gate.idle()) {
+                        // A community reply may arrive after pausing. Render from the
+                        // current selection without reading the paused player.
+                        val owner = activity.get()
+                        if (owner != null && inForeground(owner) && identity() == (bvid to cid))
+                            runCatching { ui.update(owner, result, duration) }
+                    }
+                    if (confirmed) {
+                        fallback = start@{
+                            val owner = activity.get() ?: return@start
+                            val media = CleanMetadata.media(owner) ?: return@start
+                            if (media.cid != cid || av2bv(media.aid) != bvid || requestEpoch != epoch) return@start
+                            if (media.audio.isEmpty() || duration !in 6000L..7_200_000L ||
+                                !LocalAnalysisGate.automatic(AirborneConfig.mode(owner, "sponsor")) ||
+                                !analysis.beginAttempt()) {
+                                Log.i("BiliClean", "SSN skipped: audio, duration, policy or attempt limit")
+                                fallback = null
+                                return@start
+                            }
+                            localRunning = true
+                            val ticket = ++localEpoch
+                            val localGeneration = localEngine.select(key)
+                            Log.i("BiliClean", "SSN queued after stable playback")
+                            LocalSponsor.submit(owner.applicationContext, bvid, cid, duration, media.audio,
+                                { requestEpoch == epoch && ticket == localEpoch },
+                                { analysis.active(SystemClock.elapsedRealtime()) }) { found ->
+                                if (requestEpoch != epoch || ticket != localEpoch) return@submit
+                                stopLocal()
+                                if (!Settings.CleanAirborne() || !Settings.CleanLocalSponsor() ||
+                                    identity() != (bvid to cid)) return@submit
+                                if (found != null && engine.markers().isEmpty()) {
+                                    // Only cancelled attempts consume the bounded restart budget.
+                                    analysis.newVideo()
+                                    localEngine.load(localGeneration, found, duration)
+                                }
+                                Log.i("BiliClean", "Local sponsor result count=${found?.size}")
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -237,7 +434,8 @@ object CleanRuntime {
             connection.setRequestProperty("origin", "BiliCleanPatch")
             connection.setRequestProperty("x-ext-version", CleanUpdate.VERSION)
             val code = connection.responseCode
-            if (code == 404) return emptyList()
+            if (code == 404 && connection.contentType?.contains("text/html", ignoreCase = true) == false)
+                return emptyList()
             check(code == 200) { "HTTP $code" }
             val bytes = connection.inputStream.use { stream ->
                 val buffer = java.io.ByteArrayOutputStream()
@@ -264,12 +462,16 @@ object CleanRuntime {
                 val action = item.optString("actionType")
                 if (!start.isFinite() || !end.isFinite() || start < 0 || end < start ||
                     (end == start && action !in setOf("full", "poi")) ||
-                    end * 1000 > duration || !videoDuration.isFinite() || videoDuration < 0 ||
+                    end * 1000 > duration + 1000 || start * 1000 > duration ||
+                    !videoDuration.isFinite() || videoDuration < 0 ||
                     (videoDuration != 0.0 && kotlin.math.abs(videoDuration * 1000 - duration) > 3000)) return@mapNotNull null
                 val uuid = item.opt("UUID") as? String ?: return@mapNotNull null
-                if (uuid.isBlank()) null else SkipEngine.Segment(uuid,
-                    (start * 1000).toLong(), (end * 1000).toLong(), item.optString("category"), action)
+                val startMs = (start * 1000).toLong()
+                val endMs = minOf((end * 1000).toLong(), duration)
+                if (uuid.isBlank() || (startMs >= endMs && action != "full" && action != "poi")) null
+                else SkipEngine.Segment(uuid, startMs, endMs, item.optString("category"), action)
             }
+            check(data.length() == 0 || result.isNotEmpty()) { "Unverified community reply" }
             return result.distinctBy { it.id }
         } finally {
             connection.disconnect()
@@ -304,21 +506,22 @@ object CleanRuntime {
 
     private fun time(ms: Long): String = "%02d:%02d".format(ms / 60000, ms / 1000 % 60)
 
-    private fun seek(host: Activity, media: IMediaPlayer, segment: SkipEngine.Segment, automatic: Boolean) {
+    private fun seek(host: Activity, media: IMediaPlayer, segment: SkipEngine.Segment, automatic: Boolean,
+                     background: Boolean = false) {
         try {
             if (!canAccess(host, media) || (automatic && !media.isPlaying)) return
             val from = media.currentPosition
             if (automatic && from !in segment.start until segment.end) return
             val target = if (segment.action == "poi") segment.start else segment.end
             media.seekTo(target)
-            engine.acknowledge(segment)
+            if (background) localEngine.acknowledge(segment) else engine.acknowledge(segment)
             pendingSeekUntil = android.os.SystemClock.uptimeMillis() + 1500
             Log.i("BiliClean", "seek-request video=$key from=$from to=$target category=${segment.category} automatic=$automatic uuid=${segment.id}")
-            if (Settings.CleanNotice()) Toast.makeText(host,
+            if (!background && Settings.CleanNotice()) Toast.makeText(host,
                 "空降助手：${if (segment.action == "poi") "跳至" else "跳过"}${AirborneConfig.title(segment.category)} ${time(target)}", Toast.LENGTH_SHORT).show()
         } catch (e: Exception) {
             failedSeek = true
-            status = "跳转失败，自动跳过已暂停"
+            if (!background) status = "跳转失败，自动跳过已暂停"
             Log.w("BiliClean", "seek-failed type=${e.javaClass.simpleName}")
         }
     }

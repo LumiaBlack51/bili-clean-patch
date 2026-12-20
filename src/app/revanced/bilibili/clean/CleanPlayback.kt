@@ -36,6 +36,10 @@ object CleanPlayback {
     private var core = WeakReference<Any>(null)
     private var media = WeakReference<IMediaPlayer>(null)
     private var owner = WeakReference<Activity>(null)
+    private const val PORTRAIT = "com.bilibili.video.story.StoryTransparentActivity"
+    private var previousDetail = WeakReference<Activity>(null)
+    private var transferredPlayer = WeakReference<IMediaPlayer>(null)
+    private var transferredIdentity: Pair<Long, Long>? = null
     private var controls: LinearLayout? = null
     private val seekFeedback = CleanSeekFeedback()
     private var armed = false
@@ -77,7 +81,14 @@ object CleanPlayback {
         if (player == null) return
         if (Looper.myLooper() != Looper.getMainLooper()) { main.post { clock(callback, player) }; return }
         runCatching {
+            val host = ApplicationDelegate.getTopActivity() ?: return
+            if (!CleanRuntime.inForeground(host) || host.isFinishing || host.isDestroyed) return
             val activeCore = field(callback, "a") ?: return
+            if (core.get() === activeCore && media.get() === player && owner.get() === host &&
+                CleanRuntime.boundTo(host, player)) {
+                CleanRuntime.signal(player)
+                return
+            }
             attach(activeCore, player)
         }.onFailure { Log.w("BiliClean", "Playback transfer failed", it) }
     }
@@ -85,7 +96,18 @@ object CleanPlayback {
         val box = containers[activeCore]?.get()?.takeIf { attachedHost(it) != null }
             ?: field(activeCore, "a")?.takeIf { attachedHost(it) != null } ?: return
         val host = attachedHost(box) ?: return
-        if (core.get() === activeCore && media.get() === player && owner.get() === host) return
+        if (core.get() === activeCore && media.get() === player && owner.get() === host) {
+            if (!CleanRuntime.boundTo(host, player)) CleanRuntime.onPrepared(player)
+            return
+        }
+        val previous = owner.get()
+        if (previous != null && previous !== host && media.get() === player &&
+            host.javaClass.name == PORTRAIT && CleanMetadata.transfer(previous, host)) {
+            previousDetail = WeakReference(previous)
+            transferredPlayer = WeakReference(player)
+            transferredIdentity = CleanMetadata.current(host)
+            Log.i("BiliClean", "timeline transferred to portrait")
+        }
         if (armed) {
             val nextIdentity = CleanMetadata.current(host)
             if (armedCore.get() === activeCore && armedMedia.get() === player &&
@@ -107,9 +129,26 @@ object CleanPlayback {
         fun retry(attempt: Int) {
             main.postDelayed({
                 val top = reference.get()
-                if (top != null && !top.isDestroyed && ApplicationDelegate.getTopActivity() === top) {
+                if (top != null && !top.isDestroyed && !top.isFinishing && CleanRuntime.inForeground(top)) {
+                    if (ApplicationDelegate.getTopActivity() !== top) {
+                        if (attempt < 12) retry(attempt + 1)
+                        return@postDelayed
+                    }
                     runCatching { core.get()?.let { c -> media.get()?.let { attach(c, it) } } }
                         .onFailure { Log.w("BiliClean", "Paused playback transfer failed", it) }
+                    // Returning from portrait can leave the renderer temporarily detached.
+                    val transferred = transferredPlayer.get()
+                    if (previousDetail.get() === top && transferred != null && media.get() === transferred &&
+                        transferredIdentity != null && CleanMetadata.current(top) == transferredIdentity) {
+                        if (owner.get() !== top && (owner.get() == null || owner.get()?.javaClass?.name == PORTRAIT)) {
+                            owner = WeakReference(top)
+                            CleanRuntime.onPrepared(transferred)
+                            Log.i("BiliClean", "timeline returned to details")
+                        }
+                        previousDetail.clear()
+                        transferredPlayer.clear()
+                        transferredIdentity = null
+                    }
                     if (owner.get() !== top && attempt < 12) retry(attempt + 1)
                 }
             }, 250)
@@ -169,6 +208,14 @@ object CleanPlayback {
         val point = IntArray(2); view.getLocationOnScreen(point)
         return Rect(point[0], point[1], point[0] + view.width, point[1] + view.height)
     }
+    @Keep @JvmStatic fun hostSeek(source: Any, target: Int) {
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            main.post { hostSeek(source, target) }
+            return
+        }
+        if (core.get() === source) media.get()?.let { CleanRuntime.viewerSeek(it, target.toLong()) }
+    }
+
     @JvmStatic fun doubleTap(event: MotionEvent): Boolean {
         if (!enabled()) return false
         val host = activeOwner() ?: return false
@@ -186,6 +233,7 @@ object CleanPlayback {
                     val target = (position + delta).coerceIn(0, (player.duration - 1).coerceAtLeast(0))
                     if (target != position) {
                         player.seekTo(target)
+                        CleanRuntime.viewerSeek(player, target)
                         // One short tick per accepted seek, honoring system/view haptic settings.
                         // Missing hardware or a haptic failure must not affect playback.
                         runCatching {
@@ -258,6 +306,10 @@ object CleanPlayback {
         return true
     }
     @JvmStatic fun stateChanged(source: Any, state: Int): Boolean {
+        fun notifyState() {
+            if (core.get() === source) media.get()?.let { CleanRuntime.signal(it, true) }
+        }
+        if (Looper.myLooper() == Looper.getMainLooper()) notifyState() else main.post { notifyState() }
         if (state != 6 || !armed || source !== armedCore.get()) return false
         val host = armedOwner.get() ?: return false
         val currentIdentity = CleanMetadata.current(host)
@@ -266,8 +318,9 @@ object CleanPlayback {
         // Consume completion before native next-video observers run. Closing the whole
         // Bilibili task also prevents an older details Activity from resuming playback.
         main.post {
-            runCatching { player?.pause() }
-            if (!host.isDestroyed) runCatching { host.finishAffinity() }
+            if (player == null || media.get() !== player || core.get() !== source ||
+                owner.get() !== host || host.isDestroyed || host.isFinishing) return@post
+            runCatching { host.finishAffinity() }
                 .onFailure { Log.w("BiliClean", "Timer task close failed", it); host.finish() }
         }
         Log.i("BiliClean", "end-of-video timer completed; autoplay suppressed")

@@ -30,28 +30,48 @@ internal object CleanShortDrama {
     // Exact edition tags, not a keyword search over creator-supplied content.
     private val preview = Regex("""^\s*(?:【(?:抢先版|先看版|试看版|预览版|抢先看)】|\[(?:抢先版|先看版|试看版|预览版|抢先看)])""")
     private val full = Regex("""^\s*(?:【(?:完整版|全集版|全集)】|\[(?:完整版|全集版|全集)])""")
+    private val binge = Regex("""^\s*(?:【一口气看完】|\[一口气看完])""")
+    private val episode = Regex("""^\s*(?:分集\s*[·•]\s*)?第\s*\d+\s*[集话]\s*[|｜·:：]\s*""")
+    private fun theater(name: Any?) = name is String && name.trim().let {
+        it.endsWith("剧院") || it.endsWith("剧场") || it.endsWith("短剧") || it.endsWith("漫剧")
+    }
+
+    private fun previewTitle(title: Any?) = title is String && matches(title.replaceFirst(episode, ""), preview)
     private fun matches(value: Any?, tag: Regex) = value is String && tag.containsMatchIn(value)
     private fun positive(value: Any?) = value is Number && value.toLong() > 0
 
     // The native charge-collection diversion widget renders icon_text and title separately.
     // A regular series, an AI warning or an uploader's generic charge button never suffices.
     private fun chargeSeries(item: Any, bar: Any?, cart: Any?): Boolean {
-        val guide = get(bar, "getIconText") == "充电" && matches(get(bar, "getTitle"), full)
-        val entry = get(cart, "getEntryText") == "充电" && matches(get(cart, "getEntryTitle"), full)
-        if (!guide && !entry) return false
+        val guideTitle = if (get(bar, "getIconText") == "充电") get(bar, "getTitle") else null
+        val entryTitle = if (get(cart, "getEntryText") == "充电") get(cart, "getEntryTitle") else null
+        // A multi-part upload can show the episode name without a season ID.
+        // The promo widget can also arrive after the initial recommendation.
+        val title = get(item, "getTitle")
+        val isPreview = previewTitle(title) || previewTitle(get(item, "getPageTitle"))
+        val warning = (get(item, "getArgueMsg") as? String)?.trim()
+        val ai = warning == "含AI生成内容" || warning == "可能含AI生成内容"
+        val hasPaidFull = matches(guideTitle, full) || matches(entryTitle, full)
+        if (isPreview && theater(get(get(item, "getOwner"), "getName")) &&
+            (hasPaidFull || ai || get(item, "isMultiPageVideo") == true)) return true
+        if (guideTitle == null && entryTitle == null) return false
+        // A binge label also occurs on ordinary recaps. Require an explicit preview for it.
+        fun diversion(title: Any?) = matches(title, full) || (isPreview && matches(title, binge))
+        val guide = diversion(guideTitle)
+        if (!guide && !diversion(entryTitle)) return false
         val series = get(item, "getCollection")
-        if (!positive(get(series, "getSeasonId")) && ((get(series, "getTotal") as? Number)?.toInt() ?: 0) < 2 &&
+        if (!(hasPaidFull && isPreview && get(item, "isMultiPageVideo") == true) &&
+            !positive(get(series, "getSeasonId")) && ((get(series, "getTotal") as? Number)?.toInt() ?: 0) < 2 &&
             !positive(get(item, "getCollectionSeasonId")) && !(guide && positive(get(bar, "getSeasonId"))))
             return false
-        return matches(get(item, "getTitle"), preview) ||
-            (get(item, "getArgueMsg") as? String)?.trim() == "含AI生成内容"
+        return isPreview || ai
     }
 
     // Home cards can omit the Story diversion widget. Only consider edition-tagged
     // previews with a short-drama category or a dedicated theater brand.
     private fun homePreview(item: Any, legacy: Boolean): Boolean {
         val title = if (legacy) CleanContent.field(item, "title") else get(item, "getTitle")
-        if (!matches(title, preview)) return false
+        if (!previewTitle(title)) return false
         val args = if (legacy) CleanContent.field(item, "args") else get(item, "getArgs")
         val up = if (legacy) CleanContent.field(item, "upArgs") else get(item, "getUpArgs")
         fun prop(obj: Any?, name: String) = if (legacy) CleanContent.field(obj, name)
@@ -59,8 +79,7 @@ internal object CleanShortDrama {
         if (label(prop(args, "tname")) || label(prop(args, "rname"))) return true
         val publisher = (prop(up, "upName") as? String)?.takeIf { it.isNotBlank() }
             ?: prop(args, "upName") as? String ?: return false
-        return publisher.trim().endsWith("剧院") || publisher.trim().endsWith("剧场") ||
-            publisher.trim().endsWith("短剧") || publisher.trim().endsWith("漫剧")
+        return theater(publisher)
     }
 
     fun home(item: Any, cardType: String?, cardGoto: String?): Boolean {

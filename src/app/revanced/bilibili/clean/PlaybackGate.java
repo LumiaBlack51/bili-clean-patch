@@ -4,6 +4,25 @@ package app.revanced.bilibili.clean;
 final class PlaybackGate {
     private long settleUntil;
     private long previous = -1;
+    private boolean idle;
+    private long nextClock;
+
+    boolean idle() { return idle; }
+
+    /** No timer reads the player while paused. Only a new host event can wake it. */
+    void sleep(long now) {
+        interrupted();
+        idle = true;
+        nextClock = now + 800;
+    }
+
+    boolean wake(long now, boolean stateChange) {
+        if (!idle || (!stateChange && now < nextClock)) return false;
+        idle = false;
+        return true;
+    }
+
+    void resume() { idle = false; interrupted(); }
 
     void outputRemoved(long now) {
         settleUntil = now + 1000;

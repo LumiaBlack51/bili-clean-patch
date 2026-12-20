@@ -72,9 +72,10 @@ class CleanSettingsFragment : Fragment() {
         toggle("屏蔽指定课程", "默认开启，屏蔽首页和竖屏中的「基层中国的运行逻辑」和「中国经济治理、结构与增长」课程及试听推荐。修改后刷新首页或重新进入竖屏流。", Settings.CleanSelectedCourses)
         toggle("隐藏会员购", "默认开启，将底部会员购替换为设置，并过滤会员购推荐卡片。关闭后重启客户端恢复原入口。", Settings.CleanMall)
         toggle("空降助手", "显示详情页分类标签和彩色进度条。轻点视频呼出控件时显示片段入口，正常观看时隐藏；手动跳过按钮只在对应时段出现。", Settings.CleanAirborne)
+        toggle("本地识别广告", "仅在社区无标记且赞助分类允许自动跳过时，后台下载低码率音轨并识别赞助。会增加流量和耗电，不显示额外播放控件。", Settings.CleanLocalSponsor)
         toggle("显示跳过提示", "跳过时显示目标时间。", Settings.CleanNotice)
         rows.addView(AirborneConfigDialog.rows(context))
-        rows.addView(text("没有标记时正常播放；服务故障会单独提示。社区标记可能不准确，可随时关闭自动跳过。"))
+        rows.addView(text("社区请求失败时不启动本地识别。社区标记可能不准确，可随时关闭自动跳过。"))
         return ScrollView(context).apply { addView(rows) }
     }
 }

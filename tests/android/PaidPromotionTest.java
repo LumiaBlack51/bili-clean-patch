@@ -56,6 +56,11 @@ public final class PaidPromotionTest extends Instrumentation {
             "{\"title\":\"【先看版】新剧\",\"args\":{\"tname\":\"漫剧\"}}"
         };
         String[] storyBlocked = {
+            "{\"owner\":{\"name\":\"河畔剧场\"},\"title\":\"【抢先版】虚构故事\",\"argue_msg\":\"可能含AI生成内容\",\"next_episode_guide_entrance\":{\"icon_text\":\"充电\",\"title\":\"【完整版】虚构故事\"}}",
+            "{\"owner\":{\"name\":\"河畔剧场\"},\"title\":\"分集 · 第1集 | 【抢先版】虚构故事\",\"argue_msg\":\"可能含AI生成内容\"}",
+            "{\"owner\":{\"name\":\"河畔剧场\"},\"title\":\"【抢先版】虚构故事\",\"story_cart_icon\":{\"icon_text\":\"充电\",\"icon_title\":\"【完整版】新剧\"}}",
+            "{\"title\":\"【抢先版】虚构故事\",\"argue_msg\":\"含AI生成内容\",\"season\":{\"total\":8},\"next_episode_guide_entrance\":{\"icon_text\":\"充电\",\"title\":\"【一口气看完】虚构故事\"}}",
+            "{\"title\":\"【抢先版】虚构故事\",\"argue_msg\":\"含AI生成内容\",\"season\":{\"total\":8},\"story_cart_icon\":{\"icon_text\":\"充电\",\"icon_title\":\"[一口气看完] 虚构故事\"}}",
             "{\"title\":\"【抢先版】新的故事\",\"season\":{\"total\":48},\"argue_msg\":\"含AI生成内容\",\"next_episode_guide_entrance\":{\"cmd\":\"ugc-season\",\"season_id\":4501,\"icon_text\":\"充电\",\"title\":\"【完整版】新的故事\"}}",
             "{\"title\":\"第九集\",\"season\":{\"season_id\":800},\"argue_msg\":\"含AI生成内容\",\"next_episode_guide_entrance\":{\"icon_text\":\"充电\",\"title\":\"【完整版】新剧\"}}",
             "{\"title\":\"【抢先版】另一部作品\",\"player_args\":{\"ugc_season_id\":999},\"story_cart_icon\":{\"icon_text\":\"充电\",\"icon_title\":\"【全集版】另一部作品\"}}",
@@ -67,6 +72,14 @@ public final class PaidPromotionTest extends Instrumentation {
             "{\"series_episode_guide_entrance\":{\"buttons\":[{\"text\":\"追短剧\"}]}}"
         };
         String[] storyAllowed = {
+            "{\"owner\":{\"name\":\"河畔剧场\"},\"title\":\"分集 · 第1集 | 幕后制作\",\"argue_msg\":\"可能含AI生成内容\"}",
+            "{\"owner\":{\"name\":\"普通作者\"},\"title\":\"【抢先版】虚构故事\",\"argue_msg\":\"可能含AI生成内容\"}",
+            "{\"owner\":{\"name\":\"河畔剧场\"},\"title\":\"作品解说【抢先版】虚构故事\",\"next_episode_guide_entrance\":{\"icon_text\":\"充电\",\"title\":\"【完整版】新剧\"}}",
+            "{\"title\":\"影视回顾\",\"argue_msg\":\"含AI生成内容\",\"season\":{\"total\":8},\"next_episode_guide_entrance\":{\"icon_text\":\"充电\",\"title\":\"【一口气看完】虚构故事\"}}",
+            "{\"title\":\"【抢先版】虚构故事\",\"argue_msg\":\"含AI生成内容\",\"season\":{\"total\":8},\"next_episode_guide_entrance\":{\"icon_text\":\"合集\",\"title\":\"【一口气看完】虚构故事\"}}",
+            "{\"title\":\"【抢先版】虚构故事\",\"argue_msg\":\"含AI生成内容\",\"next_episode_guide_entrance\":{\"icon_text\":\"充电\",\"title\":\"【一口气看完】虚构故事\"}}",
+            "{\"title\":\"【抢先版】虚构故事\",\"argue_msg\":\"含AI生成内容\",\"season\":{\"total\":8},\"next_episode_guide_entrance\":{\"icon_text\":\"充电\",\"title\":\"解说【一口气看完】\"}}",
+            "{\"title\":\"【抢先版】虚构故事\",\"argue_msg\":\"含AI生成内容\",\"season\":{\"total\":8},\"story_cart_icon\":{\"icon_text\":\"收藏\",\"icon_title\":\"【一口气看完】虚构故事\"}}",
             "{\"title\":\"【抢先版】我的普通分集\",\"season\":{\"total\":30},\"argue_msg\":\"含AI生成内容\"}",
             "{\"title\":\"普通合集\",\"season\":{\"total\":30},\"next_episode_guide_entrance\":{\"icon_text\":\"充电\",\"title\":\"【完整版】幕后\"}}",
             "{\"title\":\"【抢先版】单集\",\"next_episode_guide_entrance\":{\"icon_text\":\"充电\",\"title\":\"【完整版】单集\"}}",

@@ -28,6 +28,17 @@ public final class PlaybackGateTest {
         check(!gate.advancing(true, 9200), "no cross-activity progress");
         check(!gate.advancing(true, -1), "invalid clock");
         check(!gate.advancing(true, 9600), "clock reset");
-        System.out.println("PlaybackGateTest: 17 passed");
+        gate.sleep(10000);
+        check(gate.idle(), "rest on paused player");
+        check(!gate.wake(10200, false), "ignore final clock after pause");
+        check(gate.wake(10200, true), "state notification triggers prompt recheck");
+        check(!gate.wake(10201, true), "deduplicate duplicate wake callbacks");
+        gate.sleep(11000);
+        check(gate.wake(13000, false), "new clock after pause");
+        check(!gate.advancing(true, 12000), "ignore stale position after resume");
+        gate.sleep(14000);
+        gate.resume();
+        check(!gate.idle() && !gate.wake(14001, true), "lifecycle rebind does not need another signal");
+        System.out.println("PlaybackGateTest: 24 passed");
     }
 }

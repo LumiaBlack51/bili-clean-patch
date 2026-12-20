@@ -1,0 +1,7 @@
+build,bvid,phase,sample_s,frames,span_s,p50_ms,p95_ms,p99_ms,max_ms,over100ms
+first,BV1A5Yy67Ee7,download,13.892,416,13.872,33.03,33.03,49.55,66.06,0
+first,BV1A5Yy67Ee7,inference,11.012,330,10.967,33.03,33.04,49.55,49.55,0
+first,BV1A5Yy67Ee7,after,11.012,329,10.966,33.03,33.03,49.54,66.06,0
+final,BV1A5Yy67Ee7,download,13.894,412,13.85,33.02,33.02,49.53,82.54,0
+final,BV1A5Yy67Ee7,inference,13.216,394,13.189,33.01,33.02,49.53,66.04,0
+final,BV1A5Yy67Ee7,after,13.216,388,13.172,33.01,49.51,66.02,66.03,0

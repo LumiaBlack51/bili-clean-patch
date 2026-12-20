@@ -13,3 +13,11 @@ if ($LASTEXITCODE) { throw 'Airborne source tests failed' }
 if ($LASTEXITCODE) { throw 'Playback gate compilation failed' }
 & java -cp $out app.revanced.bilibili.clean.PlaybackGateTest
 if ($LASTEXITCODE) { throw 'Playback gate tests failed' }
+& javac -encoding UTF-8 -cp $out -d $out (Join-Path $root 'src/app/revanced/bilibili/clean/LocalAnalysisGate.java') (Join-Path $root 'tests/LocalAnalysisGateTest.java')
+if ($LASTEXITCODE) { throw 'SSN gate compilation failed' }
+& java -cp $out app.revanced.bilibili.clean.LocalAnalysisGateTest
+if ($LASTEXITCODE) { throw 'SSN gate tests failed' }
+& javac -encoding UTF-8 -cp $out -d $out (Join-Path $root 'src/app/revanced/bilibili/clean/ReplayGate.java') (Join-Path $root 'tests/ReplayGateTest.java')
+if ($LASTEXITCODE) { throw 'Replay gate compilation failed' }
+& java -cp $out app.revanced.bilibili.clean.ReplayGateTest
+if ($LASTEXITCODE) { throw 'Replay gate tests failed' }
