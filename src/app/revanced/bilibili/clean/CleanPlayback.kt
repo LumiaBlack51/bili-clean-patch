@@ -123,6 +123,7 @@ object CleanPlayback {
         Log.i("BiliClean", "playback attached to ${host.javaClass.simpleName}")
     }
     @JvmStatic fun resumed(host: Activity) {
+        CleanStoryLandscape.resumed(host)
         CleanRuntime.resumed(host)
         // A paused transferred player has no clock callbacks. Wait briefly for its view to attach.
         val reference = WeakReference(host)

@@ -24,6 +24,20 @@ object CleanPlayerPatch : BytecodePatch(setOf(PlayerOnPreparedFingerprint)) {
         val runtime = "Lapp/revanced/bilibili/clean/CleanPlayback;"
         fun host(type: String, name: String) = context.findClass(type)?.mutableClass?.methods
             ?.singleOrNull { it.name == name } ?: throw PatchException("Missing pinned player API: $type $name")
+        // Both Story fullscreen buttons and the host's rotation handler request landscape here.
+        // Keep the original orientation path when the active video has no details action.
+        val orientation = host("Lcom/bilibili/video/story/StoryVideoActivity;", "setRequestedOrientation")
+        if (orientation.parameterTypes.joinToString("") != "I" || orientation.returnType != "V" ||
+            (orientation.implementation?.registerCount ?: 0) < 3)
+            throw PatchException("Unexpected Story orientation API")
+        orientation.addInstructions(0, """
+            invoke-static/range {p0 .. p1}, Lapp/revanced/bilibili/clean/CleanStoryLandscape;->requested(Landroid/app/Activity;I)Z
+            move-result v0
+            if-eqz v0, :original_orientation
+            return-void
+            :original_orientation
+            nop
+        """.trimIndent())
         // Skip only the speculative mini-app warmup. The real mini-app launch path stays intact.
         // This delayed job starts an extra JS engine and renderer even on a paused Story page.
         val warmup = host("Lcom/bilibili/gripper/container/flash/miniruntime/PreheatMiniRuntimeXKt;",
