@@ -2,12 +2,15 @@ package app.revanced.patches.bilibili.clean
 
 import app.revanced.patcher.data.BytecodeContext
 import app.revanced.patcher.extensions.InstructionExtensions.addInstructions
+import app.revanced.patcher.extensions.InstructionExtensions.removeInstruction
 import app.revanced.patcher.patch.BytecodePatch
 import app.revanced.patcher.patch.PatchException
 import app.revanced.patcher.patch.annotation.CompatiblePackage
 import app.revanced.patcher.patch.annotation.Patch
 import app.revanced.patches.bilibili.video.player.fingerprints.PlayerOnPreparedFingerprint
 import app.revanced.patches.bilibili.utils.cloneMutable
+import com.android.tools.smali.dexlib2.Opcode
+import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 
 @Patch(name = "Clean player", compatiblePackages = [CompatiblePackage("tv.danmaku.bili", ["9.22.0"])])
 object CleanPlayerPatch : BytecodePatch(setOf(PlayerOnPreparedFingerprint)) {
@@ -29,6 +32,22 @@ object CleanPlayerPatch : BytecodePatch(setOf(PlayerOnPreparedFingerprint)) {
             "Landroid/app/Application;Lcom/bilibili/lib/dd/GDeviceDecision;")
             throw PatchException("Unexpected mini-app warmup signature")
         warmup.addInstructions(0, "return-void")
+        // At ~180s the deferred startup jobs can create spare WebViews even during a
+        // long pause. Keep the jobs' Unit result, the pool APIs and on-demand creation.
+        for ((producer, init) in listOf(
+            "Lslw0;" to "Lrlw0;->initHiloWebViewPool()V",
+            "Lovw0;" to "Lnvw0;->initKntrWebViewPool()V"
+        )) {
+            val job = host(producer, "invokeProducer")
+            val body = job.implementation?.instructions
+            if (job.parameterTypes.singleOrNull()?.toString() != "Lkotlin/coroutines/Continuation;" ||
+                job.returnType != "Ljava/lang/Object;" || body == null ||
+                body.map { it.opcode } != listOf(Opcode.INVOKE_STATIC, Opcode.SGET_OBJECT, Opcode.RETURN_OBJECT) ||
+                (body[0] as? ReferenceInstruction)?.reference?.toString() != init ||
+                (body[1] as? ReferenceInstruction)?.reference?.toString() != "Lkotlin/Unit;->INSTANCE:Lkotlin/Unit;")
+                throw PatchException("Unexpected deferred WebView warmup: $producer")
+            job.removeInstruction(0)
+        }
         host("Lgl12;", "onPlayerClockChanged").addInstructions(0,
             "invoke-static/range {p0 .. p1}, $runtime->clock(Ljava/lang/Object;Ltv/danmaku/ijk/media/player/IMediaPlayer;)V")
         host("Lcom/bilibili/playerbizcommon/gesture/GestureService;", "bindPlayerContainer").addInstructions(0,
