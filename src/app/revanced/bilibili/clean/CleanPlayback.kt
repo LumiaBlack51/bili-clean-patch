@@ -48,6 +48,11 @@ object CleanPlayback {
     private var armedMedia = WeakReference<IMediaPlayer>(null)
     private var armedOwner = WeakReference<Activity>(null)
     fun prefs() = Utils.getContext().getSharedPreferences("biliclean_playback", Context.MODE_PRIVATE)
+    private const val STORY_DETAILS_FULLSCREEN = "story_details_fullscreen"
+    @JvmStatic fun storyDetailsFullscreen() = prefs().getBoolean(STORY_DETAILS_FULLSCREEN, true)
+    fun setStoryDetailsFullscreen(enabled: Boolean) {
+        prefs().edit().putBoolean(STORY_DETAILS_FULLSCREEN, enabled).apply()
+    }
     @JvmStatic fun enabled() = prefs().getBoolean("youtube_gestures", false)
     @JvmStatic fun setEnabled(value: Boolean) {
         prefs().edit().putBoolean("youtube_gestures", value).apply()
@@ -123,6 +128,7 @@ object CleanPlayback {
         Log.i("BiliClean", "playback attached to ${host.javaClass.simpleName}")
     }
     @JvmStatic fun resumed(host: Activity) {
+        CleanStoryLandscape.resumed(host)
         CleanRuntime.resumed(host)
         // A paused transferred player has no clock callbacks. Wait briefly for its view to attach.
         val reference = WeakReference(host)

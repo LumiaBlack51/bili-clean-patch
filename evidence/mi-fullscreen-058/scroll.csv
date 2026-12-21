@@ -1,0 +1,5 @@
+trial,samples,elapsed,threads,readers,peak_readers,median_rss_mib
+storyLoad1,11,78.65,437,5,7,868.6
+detailsLoad2,11,81.468,443,6,7,819.5
+smallLoad1,11,81.714,399,4,5,852.8
+smallStoryLoad1,11,81.027,406,3,4,849.7

@@ -11,7 +11,10 @@ import app.revanced.patcher.patch.annotation.Patch
 import app.revanced.patches.bilibili.video.player.fingerprints.PlayerOnPreparedFingerprint
 import app.revanced.patches.bilibili.utils.cloneMutable
 import com.android.tools.smali.dexlib2.Opcode
+import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction11n
+import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.formats.Instruction11n
 
 @Patch(name = "Clean player", compatiblePackages = [CompatiblePackage("tv.danmaku.bili", ["9.22.0"])])
 object CleanPlayerPatch : BytecodePatch(setOf(PlayerOnPreparedFingerprint)) {
@@ -35,6 +38,34 @@ object CleanPlayerPatch : BytecodePatch(setOf(PlayerOnPreparedFingerprint)) {
         if (reads.size != 2) throw PatchException("Unexpected player notification methods")
         session.methods.add(NotificationArtwork.getter(session.methods).toMutable())
         reads.forEach { NotificationArtwork.rewrite(it, it.implementation!!) }
+
+        // Both Story fullscreen buttons and the host's rotation handler request landscape here.
+        // Keep the original orientation path when the active video has no details action.
+        val orientation = host("Lcom/bilibili/video/story/StoryVideoActivity;", "setRequestedOrientation")
+        if (orientation.parameterTypes.joinToString("") != "I" || orientation.returnType != "V" ||
+            (orientation.implementation?.registerCount ?: 0) < 3)
+            throw PatchException("Unexpected Story orientation API")
+        orientation.addInstructions(0, """
+            invoke-static/range {p0 .. p1}, Lapp/revanced/bilibili/clean/CleanStoryLandscape;->requested(Landroid/app/Activity;I)Z
+            move-result v0
+            if-eqz v0, :original_orientation
+            return-void
+            :original_orientation
+            nop
+        """.trimIndent())
+
+        // Bound speculative Story preloads while scrolling. Keep the host in charge of
+        // selecting neighbours and releasing them. Never close the active player.
+        val preload = host("Lcom/bilibili/video/story/player/datasource/PlayableProvider;", "x")
+        val queue = preload.implementation ?: throw PatchException("Missing Story preload body")
+        val window = queue.instructions.getOrNull(7) as? Instruction11n
+        val select = queue.instructions.getOrNull(9) as? FiveRegisterInstruction
+        if (preload.parameterTypes.isNotEmpty() || preload.returnType != "V" ||
+            window?.opcode != Opcode.CONST_4 || window.registerA != 2 || window.narrowLiteral != 5 ||
+            select?.opcode != Opcode.INVOKE_VIRTUAL || select.registerCount != 3 || select.registerD != 2 ||
+            (select as? ReferenceInstruction)?.reference?.toString() != "Lf612;->d(IZ)Ljava/util/List;")
+            throw PatchException("Unexpected 9.22 Story preload selector")
+        queue.replaceInstruction(7, BuilderInstruction11n(Opcode.CONST_4, 2, 2))
 
         // Skip only the speculative mini-app warmup. The real mini-app launch path stays intact.
         // This delayed job starts an extra JS engine and renderer even on a paused Story page.

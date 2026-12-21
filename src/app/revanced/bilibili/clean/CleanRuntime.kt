@@ -143,6 +143,7 @@ object CleanRuntime {
     }
 
     @Keep @JvmStatic fun paused(host: Activity) {
+        CleanStoryLandscape.paused(host)
         if (foreground.get() === host) foreground.clear()
         if (activity.get() === host) suspendPolling()
     }

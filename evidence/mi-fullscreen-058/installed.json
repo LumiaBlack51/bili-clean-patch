@@ -1,0 +1,36 @@
+{
+  "BiliClean-0.5.7-bilibili-9.22.0-arm64.apk": {
+    "sha256": "4b269b8bcacdde99038fb95328040c7cc35576294dbf73acbad82d4283f898c9",
+    "arm64_count": 101,
+    "libbili_sha256": "ba57caa379572ccc0a4f5a207b0361dd82822d25aec3cb77cfaf5c48a7dd2271",
+    "compared_to_first": {
+      "identical": 101,
+      "changed": [],
+      "added": [],
+      "removed": []
+    }
+  },
+  "BiliClean-0.5.8-arm64.apk": {
+    "sha256": "9db8606a7edac36c81f7dc76f360c4d69366b85c25cb43928a2fb8735e13abce",
+    "arm64_count": 101,
+    "libbili_sha256": "ba57caa379572ccc0a4f5a207b0361dd82822d25aec3cb77cfaf5c48a7dd2271",
+    "compared_to_first": {
+      "identical": 101,
+      "changed": [],
+      "added": [],
+      "removed": []
+    },
+    "installed": {
+      "sha256": "9db8606a7edac36c81f7dc76f360c4d69366b85c25cb43928a2fb8735e13abce",
+      "apk_matches": true,
+      "arm64_count": 101,
+      "compared_to_last": {
+        "identical": 101,
+        "changed": [],
+        "added": [],
+        "removed": []
+      },
+      "matches": true
+    }
+  }
+}

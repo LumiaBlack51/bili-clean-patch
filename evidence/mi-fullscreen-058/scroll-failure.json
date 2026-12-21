@@ -1,0 +1,41 @@
+{
+  "build_sha256": "8f15ff3fc5b4500e3e4fbf987eb4c269ec5fd7460993bb47f7f05eee5b2bed36",
+  "phase": "scrolling back in portrait before fullscreen",
+  "events": [
+    {
+      "clock": "12-21 13:34:59.441",
+      "event": "am_proc_start"
+    },
+    {
+      "clock": "12-21 13:35:00.078",
+      "event": "orientation_request",
+      "page": "StoryVideoActivity",
+      "orientation": "portrait"
+    },
+    {
+      "clock": "12-21 13:36:00.763",
+      "event": "stack_check"
+    },
+    {
+      "clock": "12-21 13:36:07.450",
+      "event": "am_anr"
+    },
+    {
+      "clock": "12-21 13:36:07.559",
+      "event": "am_proc_died"
+    },
+    {
+      "clock": "12-21 13:36:07.562",
+      "event": "exit_info",
+      "reason": "SIGNALED",
+      "status": 3
+    },
+    {
+      "clock": "12-21 13:36:07.583",
+      "event": "am_proc_start"
+    }
+  ],
+  "top_activity": "StoryVideoActivity",
+  "input_timeout_ms": 5000,
+  "native_backtrace_available": false
+}

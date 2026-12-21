@@ -7,7 +7,7 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 $upstream = Join-Path $root 'upstream'
 $delegate = Join-Path $upstream 'integrations/app/src/main/java/app/revanced/bilibili/patches/main/ApplicationDelegate.java'
-$output = Join-Path $root "local/BiliClean-0.5.7-ssn16-SM8550-arm64-trial-$Trial.apk"
+$output = Join-Path $root "local/BiliClean-0.5.8-ssn16-SM8550-arm64-trial-$Trial.apk"
 if (Test-Path -LiteralPath $output) { throw 'Use a fresh trial name' }
 & "$PSScriptRoot/bootstrap.ps1"
 & "$PSScriptRoot/test.ps1"

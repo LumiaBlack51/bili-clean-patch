@@ -1,4 +1,4 @@
-"""Legacy 0.5.6 check only. 0.5.7 intentionally stays in the original Story player."""
+"""Check either Story fullscreen preference on the dedicated guest emulator."""
 import argparse
 import csv
 import os
@@ -23,11 +23,14 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--serial", required=True)
     parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--in-story", action="store_true",
+                        help="Expect direct Story fullscreen with the details setting turned off")
     parser.add_argument("--current", action="store_true", help="Use the open 1047 Story fixture")
     parser.add_argument("--playing", action="store_true", help="Request fullscreen during playback")
     parser.add_argument("--swipe", action="store_true", help="Visit the next Story and come back first")
     parser.add_argument("--seconds", type=int, default=190, help="Duration of the long pause")
     options = parser.parse_args()
+    target = STORY if options.in_story else DETAILS
     require(options.seconds > 0, "Pause duration must be positive")
     adb = [Path(os.environ["ANDROID_HOME"]) / "platform-tools/adb.exe", "-s", options.serial]
 
@@ -96,7 +99,7 @@ def main():
             raise RuntimeError("Missing Story controls")
 
         def toggle():
-            touch("tap 1200 510; sleep 0.065; input tap 1200 510", DETAILS)
+            touch("tap 1200 510; sleep 0.065; input tap 1200 510", target)
             time.sleep(1.2)
 
         expect("story", STORY, PORT, "PLAYING", timeout=105)
@@ -130,35 +133,35 @@ def main():
         left, top, right, bottom = map(int, re.findall(r"\d+", buttons[0].get("bounds")))
         touch(f"tap {(left + right) // 2} {(top + bottom) // 2}", STORY)
         state = "PLAYING" if options.playing else "PAUSED"
-        expect("handoff", DETAILS, LAND, state, timeout=35, position=position)
+        expect("handoff", target, LAND, state, timeout=35, position=position)
         time.sleep(2)
-        last = expect("settled", DETAILS, LAND, state, position=position)
+        last = expect("settled", target, LAND, state, position=position)
         if not options.playing:
             toggle()
-            expect("first_resume", DETAILS, LAND, "PLAYING", position=last)
+            expect("first_resume", target, LAND, "PLAYING", position=last)
         else:
             last = None
         for i, duration in enumerate((2, options.seconds, 4), 1):
             time.sleep(8)
             toggle()
-            paused = expect(f"pause{i}", DETAILS, LAND, "PAUSED")
+            paused = expect(f"pause{i}", target, LAND, "PAUSED")
             if last is not None:
                 require(1200 < paused - last < 14000, "No normal progress after resuming")
             last = paused
             until = time.monotonic() + duration
             while time.monotonic() < until:
                 time.sleep(min(4, max(0, until - time.monotonic())))
-                require(expect("hold", DETAILS, LAND, "PAUSED") == paused, "Paused position changed")
+                require(expect("hold", target, LAND, "PAUSED") == paused, "Paused position changed")
             toggle()
-            expect(f"resume{i}", DETAILS, LAND, "PLAYING", position=paused)
+            expect(f"resume{i}", target, LAND, "PLAYING", position=paused)
         time.sleep(8)
         toggle()
-        end = expect("final", DETAILS, LAND, "PAUSED")
+        end = expect("final", target, LAND, "PAUSED")
         require(1200 < end - last < 14000, "Last resume stalled")
-        touch("keyevent KEYCODE_BACK", DETAILS)
-        expect("exit_fullscreen", DETAILS, PORT, "PAUSED", timeout=15, position=end)
+        touch("keyevent KEYCODE_BACK", target)
+        expect("exit_fullscreen", target, PORT, "PAUSED", timeout=15, position=end)
         time.sleep(2)
-        expect("no_loop", DETAILS, PORT, "PAUSED", position=end)
+        expect("no_loop", target, PORT, "PAUSED", position=end)
         require(not shell(f"logcat -d -b crash --pid={main_pid} -s libc:F AndroidRuntime:E "
                           "| grep -E 'stack corruption|Fatal signal|FATAL EXCEPTION' || true"),
                 "Crash event observed")
