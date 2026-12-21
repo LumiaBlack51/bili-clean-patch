@@ -52,7 +52,7 @@ Move-Item -LiteralPath $aligned -Destination $candidate -Force
 Remove-Item -LiteralPath $stage
 # Keep the stock-library build for reproducing regressions. Ship only the
 # project runtime already used by 0.4.9, verified against the pinned host.
-$output = Join-Path $local 'BiliClean-0.5.6-ssn16-bilibili-9.22.0-arm64.apk'
+$output = Join-Path $local 'BiliClean-0.5.7-ssn16-bilibili-9.22.0-arm64.apk'
 & (Join-Path $PSScriptRoot 'native-compat.ps1') -InputApk $candidate -OutputApk $output
 & "$bt/zipalign.exe" -c -P 16 4 $output
 if ($LASTEXITCODE) { throw 'Final APK alignment failed' }

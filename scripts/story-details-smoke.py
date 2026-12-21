@@ -1,4 +1,4 @@
-"""Verify native Story-to-details handoff on the isolated API 36 guest, with default gestures."""
+"""Legacy 0.5.6 check only. 0.5.7 intentionally stays in the original Story player."""
 import argparse
 import csv
 import os

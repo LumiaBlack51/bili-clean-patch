@@ -21,3 +21,17 @@ if ($LASTEXITCODE) { throw 'SSN gate tests failed' }
 if ($LASTEXITCODE) { throw 'Replay gate compilation failed' }
 & java -cp $out app.revanced.bilibili.clean.ReplayGateTest
 if ($LASTEXITCODE) { throw 'Replay gate tests failed' }
+
+
+# The pinned input is deliberately excluded from Git. Run this regression when available.
+$cli = Join-Path $root 'local/revanced-cli.jar'
+$apk = Join-Path $root 'local/official-9.22.0.apk'
+if ((Test-Path -LiteralPath $cli) -and (Test-Path -LiteralPath $apk)) {
+    & javac -encoding UTF-8 -cp $cli -d $out (Join-Path $root 'patches/NotificationArtwork.java') `
+        (Join-Path $root 'tests/NotificationArtworkTest.java')
+    if ($LASTEXITCODE) { throw 'Notification artwork compilation failed' }
+    & java -Xmx1200m -cp "$out$([IO.Path]::PathSeparator)$cli" NotificationArtworkTest $apk
+    if ($LASTEXITCODE) { throw 'Notification artwork tests failed' }
+} else {
+    Write-Output 'Skipped notification artwork test. Requires the 9.22.0 APK and patch CLI.'
+}

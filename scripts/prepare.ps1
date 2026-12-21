@@ -137,6 +137,9 @@ Replace-Once "$java/settings/Setting.kt" 'Accounts.userBlocked || (dependency !=
 $patchTarget = Join-Path $upstream 'patches/src/main/kotlin/app/revanced/patches/bilibili/clean'
 New-Item -ItemType Directory -Force $patchTarget | Out-Null
 Copy-Item "$root/patches/*.kt" $patchTarget -Force
+$javaPatchTarget = Join-Path $upstream 'patches/src/main/java/app/revanced/patches/bilibili/clean'
+New-Item -ItemType Directory -Force $javaPatchTarget | Out-Null
+Copy-Item "$root/patches/NotificationArtwork.java" $javaPatchTarget -Force
 $mainPatch = Join-Path $upstream 'patches/src/main/kotlin/app/revanced/patches/bilibili/misc/integrations/patch/MainActivityPatch.kt'
 $mainText = [IO.File]::ReadAllText($mainPatch)
 $mainText = $mainText.Replace('invoke-static {p0},', 'invoke-static/range {p0 .. p0},').Replace('invoke-static {p0, p1},', 'invoke-static/range {p0 .. p1},')
