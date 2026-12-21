@@ -9,9 +9,11 @@ import android.os.Looper;
 import android.os.SystemClock;
 import android.util.Log;
 import android.view.View;
+import android.view.ViewGroup;
 
 import androidx.annotation.Keep;
 import java.lang.ref.WeakReference;
+import java.util.ArrayList;
 
 /** Use the host's own active-item handoff and its ordinary UGC fullscreen button. */
 @Keep
@@ -57,9 +59,28 @@ public final class CleanStoryLandscape {
         if (current == null) return null;
         View root = (View) current.getClass().getMethod("getView").invoke(current);
         int key = id(host, "story_ctrl_router");
-        if (root == null || key == 0 || !root.isShown() || !root.getGlobalVisibleRect(new Rect())) return null;
-        View route = root.findViewById(key);
-        return route != null && route.isEnabled() && route.hasOnClickListeners() ? route : null;
+        Rect viewport = new Rect();
+        if (root == null || key == 0 || !root.isShown() || !root.getGlobalVisibleRect(viewport)) return null;
+        ArrayList<View> matches = new ArrayList<>(2);
+        collectRouters(root, key, viewport, new Rect(), matches);
+        return matches.size() == 1 ? matches.get(0) : null;
+    }
+
+    // The active fragment can contain multiple recycled pages with the same router ID.
+    // The host hides the controls during rotation, including the current button. Check
+    // clipped geometry and the live click binding instead of isShown() on the button.
+    private static void collectRouters(View view, int key, Rect viewport, Rect bounds,
+                                       ArrayList<View> matches) {
+        if (view.getId() == key && view.isEnabled() && view.hasOnClickListeners()
+                && view.getGlobalVisibleRect(bounds) && Rect.intersects(viewport, bounds)) {
+            matches.add(view);
+        }
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount() && matches.size() < 2; i++) {
+                collectRouters(group.getChildAt(i), key, viewport, bounds, matches);
+            }
+        }
     }
 
     public static boolean requested(Activity host, int direction) {
