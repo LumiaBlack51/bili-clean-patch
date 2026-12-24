@@ -194,6 +194,7 @@ object CleanRuntime {
     }
 
     private fun suspendPolling() {
+        CleanPlayback.cancelPressureCheck()
         interruptLocal()
         main.removeCallbacks(tick)
         leaveRest()
@@ -498,11 +499,12 @@ object CleanRuntime {
             marker = text
         }
         marker?.visibility = android.view.View.VISIBLE
-        marker?.bringToFront()
+        marker?.let { if (root.getChildAt(root.childCount - 1) !== it) it.bringToFront() }
         val visible = engine.markers().filter { AirborneConfig.mode(host, it.category) != SkipEngine.Mode.DISABLED }
-        marker?.text = if (visible.isEmpty()) {
+        val label = if (visible.isEmpty()) {
             if (engine.markers().isEmpty()) "空降助手 · $status" else "空降助手 · 分类已禁用 ›"
         } else "空降助手 · ${visible.size}处标记 ›"
+        if (marker?.text?.toString() != label) marker?.text = label
     }
 
     private fun time(ms: Long): String = "%02d:%02d".format(ms / 60000, ms / 1000 % 60)

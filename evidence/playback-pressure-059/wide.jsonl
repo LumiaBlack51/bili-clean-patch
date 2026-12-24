@@ -1,0 +1,44 @@
+{"step": 0, "phase": "begin", "start": "12-24 11:08:49.863", "pid": "12850"}
+{"step": 0, "phase": "initial", "time": "11:08:49.954", "page": "story", "orient": "V", "state": "PAUSED", "ms": 12189, "media": 1}
+{"step": 1, "phase": "portrait", "time": "11:08:53.225", "page": "story", "orient": "V", "state": "PLAYING", "ms": 0, "media": 2}
+{"step": 1, "phase": "icon", "wide_diff": 0, "vertical_diff": 798}
+{"step": 1, "phase": "before", "time": "11:08:55.035", "page": "story", "orient": "V", "state": "PAUSED", "ms": 2977, "media": 2}
+{"step": 1, "phase": "icon", "wide_diff": 0, "vertical_diff": 798}
+{"step": 1, "phase": "enter", "time": "11:08:57.523", "page": "detail", "orient": "H", "state": "PAUSED", "ms": 2977, "media": 2}
+{"step": 1, "phase": "play", "time": "11:08:59.080", "page": "detail", "orient": "H", "state": "PLAYING", "ms": 2988, "media": 2}
+{"step": 1, "phase": "pause", "time": "11:09:02.310", "page": "detail", "orient": "H", "state": "PAUSED", "ms": 6277, "media": 2}
+{"step": 1, "phase": "hold", "time": "11:09:04.641", "page": "detail", "orient": "H", "state": "PAUSED", "ms": 6277, "media": 2}
+{"step": 1, "phase": "resume", "time": "11:09:06.232", "page": "detail", "orient": "H", "state": "PLAYING", "ms": 6284, "media": 2}
+{"step": 1, "phase": "progress", "time": "11:09:09.683", "page": "detail", "orient": "H", "state": "PAUSED", "ms": 9819, "media": 2}
+{"step": 1, "phase": "cycle", "seconds": 2, "resume_delta_ms": 7, "advanced_ms": 3535, "same_media": true}
+{"step": 2, "phase": "continue", "time": "11:09:11.314", "page": "detail", "orient": "H", "state": "PLAYING", "ms": 9830, "media": 2}
+{"step": 2, "phase": "pause", "time": "11:09:14.533", "page": "detail", "orient": "H", "state": "PAUSED", "ms": 13077, "media": 2}
+{"step": 2, "phase": "hold", "time": "11:09:17.845", "page": "detail", "orient": "H", "state": "PAUSED", "ms": 13077, "media": 2}
+{"step": 2, "phase": "resume", "time": "11:09:19.426", "page": "detail", "orient": "H", "state": "PLAYING", "ms": 13094, "media": 2}
+{"step": 2, "phase": "progress", "time": "11:09:22.922", "page": "detail", "orient": "H", "state": "PAUSED", "ms": 16621, "media": 2}
+{"step": 2, "phase": "cycle", "seconds": 3, "resume_delta_ms": 17, "advanced_ms": 3527, "same_media": true}
+{"step": 3, "phase": "continue", "time": "11:09:24.633", "page": "detail", "orient": "H", "state": "PLAYING", "ms": 16630, "media": 2}
+{"step": 3, "phase": "pause", "time": "11:09:27.899", "page": "detail", "orient": "H", "state": "PAUSED", "ms": 19929, "media": 2}
+{"step": 3, "phase": "hold", "time": "11:09:32.911", "page": "detail", "orient": "H", "state": "PAUSED", "ms": 19929, "media": 2}
+{"step": 3, "phase": "hold", "time": "11:09:37.896", "page": "detail", "orient": "H", "state": "PAUSED", "ms": 19929, "media": 2}
+{"step": 3, "phase": "hold", "time": "11:09:42.890", "page": "detail", "orient": "H", "state": "PAUSED", "ms": 19929, "media": 2}
+{"step": 3, "phase": "hold", "time": "11:09:47.879", "page": "detail", "orient": "H", "state": "PAUSED", "ms": 19929, "media": 2}
+{"step": 3, "phase": "hold", "time": "11:09:52.922", "page": "detail", "orient": "H", "state": "PAUSED", "ms": 19929, "media": 2}
+{"step": 3, "phase": "hold", "time": "11:09:57.962", "page": "detail", "orient": "H", "state": "PAUSED", "ms": 19929, "media": 2}
+{"step": 3, "phase": "hold", "time": "11:10:02.950", "page": "detail", "orient": "H", "state": "PAUSED", "ms": 19929, "media": 2}
+{"step": 3, "phase": "hold", "time": "11:10:07.969", "page": "detail", "orient": "H", "state": "PAUSED", "ms": 19929, "media": 2}
+{"step": 3, "phase": "hold", "time": "11:10:12.961", "page": "detail", "orient": "H", "state": "PAUSED", "ms": 19929, "media": 2}
+{"step": 3, "phase": "hold", "time": "11:10:17.986", "page": "detail", "orient": "H", "state": "PAUSED", "ms": 19929, "media": 2}
+{"step": 3, "phase": "hold", "time": "11:10:23.012", "page": "detail", "orient": "H", "state": "PAUSED", "ms": 19929, "media": 2}
+{"step": 3, "phase": "resume", "time": "11:10:24.546", "page": "detail", "orient": "H", "state": "PLAYING", "ms": 19938, "media": 2}
+{"step": 3, "phase": "progress", "time": "11:10:28.000", "page": "detail", "orient": "H", "state": "PAUSED", "ms": 23456, "media": 2}
+{"step": 3, "phase": "cycle", "seconds": 55, "resume_delta_ms": 9, "advanced_ms": 3518, "same_media": true}
+{"step": 4, "phase": "continue", "time": "11:10:29.596", "page": "detail", "orient": "H", "state": "PLAYING", "ms": 23465, "media": 2}
+{"step": 4, "phase": "pause", "time": "11:10:32.794", "page": "detail", "orient": "H", "state": "PAUSED", "ms": 26628, "media": 2}
+{"step": 4, "phase": "hold", "time": "11:10:35.075", "page": "detail", "orient": "H", "state": "PAUSED", "ms": 26628, "media": 2}
+{"step": 4, "phase": "resume", "time": "11:10:36.735", "page": "detail", "orient": "H", "state": "PLAYING", "ms": 26633, "media": 2}
+{"step": 4, "phase": "progress", "time": "11:10:40.127", "page": "detail", "orient": "H", "state": "PAUSED", "ms": 30135, "media": 2}
+{"step": 4, "phase": "cycle", "seconds": 2, "resume_delta_ms": 5, "advanced_ms": 3502, "same_media": true}
+{"step": 4, "phase": "exit", "time": "11:10:41.764", "page": "detail", "orient": "V", "state": "PAUSED", "ms": 30135, "media": 2}
+{"step": 4, "phase": "return", "time": "11:10:43.230", "page": "story", "orient": "V", "state": "PAUSED", "ms": 30135, "media": 2}
+{"step": 4, "phase": "done", "return_same": true, "return_delta": 0}

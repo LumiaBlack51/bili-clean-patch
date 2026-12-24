@@ -9,6 +9,8 @@ import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
+import android.util.SparseArray
 import android.util.Log
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
@@ -122,6 +124,7 @@ object CleanPlayback {
                 if (nextIdentity != null) armedIdentity = nextIdentity
             } else cancelEndTimer()
         }
+        cancelPressureCheck()
         containers[activeCore] = WeakReference(box)
         core = WeakReference(activeCore); media = WeakReference(player); owner = WeakReference(host)
         CleanRuntime.onPrepared(player)
@@ -198,11 +201,30 @@ object CleanPlayback {
     }
     private fun controller() = container()?.let { invoke(it, "getPlayerCoreService") }
     private fun activeOwner(): Activity? = owner.get()?.takeIf { !it.isFinishing && !it.isDestroyed }
-    private fun id(view: View) = runCatching { view.resources.getResourceEntryName(view.id) }.getOrDefault("")
-    private fun find(view: View, name: String): View? {
-        if (id(view) == name) return view
-        if (view is ViewGroup) for (i in 0 until view.childCount) find(view.getChildAt(i), name)?.let { return it }
-        return null
+    private val names = SparseArray<String>()
+    private val seekIds = setOf("gemini_halfscreen_seekbar", "bbplayer_halfscreen_seekbar",
+        "bbplayer_fullscreen_seekbar", "player_widget_progressbar", "ctrl_seekbar")
+
+    // The host recycles Story pages. Cache resource names only, never the views.
+    private fun surface(root: View, requireSeekBar: Boolean): View? {
+        var panel: View? = null
+        var expanded = !requireSeekBar
+        fun visit(view: View) {
+            if (view.visibility != View.VISIBLE || view.alpha <= .05f) return
+            val id = view.id
+            if (id != View.NO_ID) {
+                val name = names[id] ?: runCatching { view.resources.getResourceEntryName(id) }
+                    .getOrDefault("").also { names.put(id, it) }
+                if (name == "control_container" && panel == null && screenBounds(view) != null) panel = view
+                if (!expanded && name in seekIds && visible(view) && screenBounds(view) != null) expanded = true
+            }
+            if (view is ViewGroup) for (i in 0 until view.childCount) {
+                if (panel != null && expanded) break
+                visit(view.getChildAt(i))
+            }
+        }
+        visit(root)
+        return panel.takeIf { expanded }
     }
     private fun visible(view: View?): Boolean {
         var current = view ?: return false
@@ -219,14 +241,17 @@ object CleanPlayback {
             main.post { hostSeek(source, target) }
             return
         }
-        if (core.get() === source) media.get()?.let { CleanRuntime.viewerSeek(it, target.toLong()) }
+        if (core.get() === source) {
+            cancelPressureCheck()
+            media.get()?.let { CleanRuntime.viewerSeek(it, target.toLong()) }
+        }
     }
 
     @JvmStatic fun doubleTap(event: MotionEvent): Boolean {
         if (!enabled()) return false
         val host = activeOwner() ?: return false
         if (!CleanRuntime.canAccess(host, media.get())) return false
-        val surface = find(host.window.decorView, "control_container") ?: return false
+        val surface = surface(host.window.decorView, false) ?: return false
         val bounds = screenBounds(surface) ?: return false
         // Raw coordinates remain correct in portrait, landscape and inset video layouts.
         if (!bounds.contains(event.rawX.toInt(), event.rawY.toInt())) return false
@@ -259,10 +284,7 @@ object CleanPlayback {
             controls?.visibility = View.GONE; return
         }
         val root = host.findViewById<ViewGroup>(android.R.id.content) ?: return
-        val surface = find(root, "control_container") ?: return
-        val show = arrayOf("gemini_halfscreen_seekbar", "bbplayer_halfscreen_seekbar", "bbplayer_fullscreen_seekbar", "player_widget_progressbar", "ctrl_seekbar")
-            .any { visible(find(root, it)) }
-        if (!show) { controls?.visibility = View.GONE; return }
+        val surface = surface(root, true) ?: run { controls?.visibility = View.GONE; return }
         var row = controls
         if (row == null || row.parent !== root) {
             clearControls()
@@ -311,9 +333,53 @@ object CleanPlayback {
         Toast.makeText(host, "将在当前视频播放结束后关闭播放页", Toast.LENGTH_LONG).show()
         return true
     }
+    private val pressure = PlaybackPressure()
+    @Volatile private var generation = 0L
+    private var pressureTask: Runnable? = null
+
+    fun cancelPressureCheck() {
+        generation++
+        pressureTask?.let { main.removeCallbacks(it) }
+        pressureTask = null
+    }
+
+    private fun checkPaused() {
+        if (!pressure.ready(SystemClock.elapsedRealtime())) return
+        val host = activeOwner() ?: return
+        when (host.javaClass.name) {
+            PORTRAIT, "com.bilibili.video.story.StoryVideoActivity",
+            "com.bilibili.ship.theseus.detail.UnitedBizDetailsActivity" -> Unit
+            else -> return
+        }
+        val token = generation
+        val page = owner
+        val session = media
+        val source = core
+        val task = Runnable {
+            pressureTask = null
+            val activity = page.get() ?: return@Runnable
+            val player = session.get() ?: return@Runnable
+            val current = source.get() ?: return@Runnable
+            if (token != generation || core.get() !== current || activeOwner() !== activity ||
+                !CleanRuntime.canAccess(activity, player) || !activity.hasWindowFocus() ||
+                activity.isInMultiWindowMode || (Build.VERSION.SDK_INT >= 26 && activity.isInPictureInPictureMode))
+                return@Runnable
+            if (!runCatching { invoke(current, "getState") == 5 }.getOrDefault(false)) return@Runnable
+            Thread({
+                if (pressure.check(SystemClock.elapsedRealtime()) { generation == token })
+                    Log.i("BiliClean", "paused playback: requested cleanup under FD pressure")
+            }, "PlaybackCleanup").start()
+        }
+        pressureTask = task
+        main.postDelayed(task, 1500)
+    }
+
     @JvmStatic fun stateChanged(source: Any, state: Int): Boolean {
         fun notifyState() {
-            if (core.get() === source) media.get()?.let { CleanRuntime.signal(it, true) }
+            if (core.get() !== source) return
+            cancelPressureCheck()
+            media.get()?.let { CleanRuntime.signal(it, true) }
+            if (state == 5 || state == 101) checkPaused()
         }
         if (Looper.myLooper() == Looper.getMainLooper()) notifyState() else main.post { notifyState() }
         if (state != 6 || !armed || source !== armedCore.get()) return false

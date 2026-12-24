@@ -1,0 +1,27 @@
+{"step": 0, "phase": "begin", "start": "12-24 11:07:20.760", "pid": "12850"}
+{"step": 0, "phase": "initial", "time": "11:07:20.858", "page": "story", "orient": "V", "state": "PAUSED", "ms": 8763, "media": 1}
+{"step": 0, "phase": "restart", "time": "11:07:22.472", "page": "story", "orient": "V", "state": "PLAYING", "ms": 8769, "media": 1}
+{"step": 1, "phase": "swipe", "time": "11:07:25.216", "page": "story", "orient": "V", "state": "PLAYING", "ms": 0, "media": 2}
+{"step": 2, "phase": "swipe", "time": "11:07:28.011", "page": "story", "orient": "V", "state": "PLAYING", "ms": 0, "media": 3}
+{"step": 3, "phase": "swipe", "time": "11:07:30.741", "page": "story", "orient": "V", "state": "PLAYING", "ms": 0, "media": 4}
+{"step": 4, "phase": "swipe", "time": "11:07:33.477", "page": "story", "orient": "V", "state": "PLAYING", "ms": 0, "media": 5}
+{"step": 5, "phase": "swipe", "time": "11:07:36.243", "page": "story", "orient": "V", "state": "PLAYING", "ms": 0, "media": 6}
+{"step": 6, "phase": "swipe", "time": "11:07:38.931", "page": "story", "orient": "V", "state": "PLAYING", "ms": 0, "media": 7}
+{"step": 7, "phase": "swipe", "time": "11:07:41.636", "page": "story", "orient": "V", "state": "PLAYING", "ms": 0, "media": 8}
+{"step": 8, "phase": "swipe", "time": "11:07:44.420", "page": "story", "orient": "V", "state": "PLAYING", "ms": 0, "media": 9}
+{"step": 9, "phase": "swipe", "time": "11:07:47.101", "page": "story", "orient": "V", "state": "PLAYING", "ms": 0, "media": 10}
+{"step": 10, "phase": "swipe", "time": "11:07:49.876", "page": "story", "orient": "V", "state": "PLAYING", "ms": 0, "media": 11}
+{"step": 11, "phase": "swipe", "time": "11:07:52.591", "page": "story", "orient": "V", "state": "PLAYING", "ms": 0, "media": 10}
+{"step": 12, "phase": "swipe", "time": "11:07:55.425", "page": "story", "orient": "V", "state": "PLAYING", "ms": 0, "media": 9}
+{"step": 13, "phase": "swipe", "time": "11:07:58.188", "page": "story", "orient": "V", "state": "PLAYING", "ms": 0, "media": 8}
+{"step": 14, "phase": "swipe", "time": "11:08:00.945", "page": "story", "orient": "V", "state": "PLAYING", "ms": 0, "media": 7}
+{"step": 15, "phase": "swipe", "time": "11:08:03.721", "page": "story", "orient": "V", "state": "PLAYING", "ms": 0, "media": 6}
+{"step": 16, "phase": "swipe", "time": "11:08:06.400", "page": "story", "orient": "V", "state": "PLAYING", "ms": 0, "media": 5}
+{"step": 17, "phase": "swipe", "time": "11:08:09.230", "page": "story", "orient": "V", "state": "PLAYING", "ms": 0, "media": 4}
+{"step": 18, "phase": "swipe", "time": "11:08:11.957", "page": "story", "orient": "V", "state": "PLAYING", "ms": 0, "media": 3}
+{"step": 19, "phase": "swipe", "time": "11:08:14.769", "page": "story", "orient": "V", "state": "PLAYING", "ms": 0, "media": 2}
+{"step": 20, "phase": "swipe", "time": "11:08:17.549", "page": "story", "orient": "V", "state": "PLAYING", "ms": 10596, "media": 1}
+{"step": 20, "phase": "portrait", "time": "11:08:17.834", "page": "story", "orient": "V", "state": "PLAYING", "ms": 10596, "media": 1}
+{"step": 20, "phase": "scrolled", "unique": 11, "same": true}
+{"step": 20, "phase": "before", "time": "11:08:19.303", "page": "story", "orient": "V", "state": "PAUSED", "ms": 12189, "media": 1}
+{"step": 20, "phase": "icon", "wide_diff": 798, "vertical_diff": 0}

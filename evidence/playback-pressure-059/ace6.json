@@ -1,0 +1,86 @@
+{
+  "version": "BiliClean 0.5.9 / 9.22.0",
+  "apk_sha256": "ce787cdef3891d488814a0ce43d07284a0f2f02687ac38638bd209456b92dd31",
+  "crashes": [
+    {
+      "group": "0e2d23349842962b",
+      "fds": 1198,
+      "free_low": 10,
+      "surface_texture": 162,
+      "video_readers": 1,
+      "surface_names": [
+        "StoryTransparentActivity"
+      ],
+      "sample": 1
+    },
+    {
+      "group": "0e2d23349842962b",
+      "fds": 1222,
+      "free_low": 0,
+      "surface_texture": 165,
+      "video_readers": 4,
+      "surface_names": [
+        "StoryVideoActivity"
+      ],
+      "sample": 2
+    }
+  ],
+  "anrs": [
+    {
+      "activity": "UnitedBizDetailsActivity",
+      "wait_ms": 5000,
+      "thread_states": {
+        "ptrace_stop": 330
+      },
+      "sample": 1
+    },
+    {
+      "activity": "StoryVideoActivity",
+      "wait_ms": 5001,
+      "thread_states": {
+        "ptrace_stop": 354
+      },
+      "sample": 2
+    },
+    {
+      "activity": "StoryVideoActivity",
+      "wait_ms": 5000,
+      "thread_states": {
+        "ptrace_stop": 381
+      },
+      "sample": 3
+    },
+    {
+      "activity": "StoryVideoActivity",
+      "wait_ms": 5001,
+      "thread_states": {
+        "ptrace_stop": 399
+      },
+      "sample": 4
+    },
+    {
+      "activity": "UnitedBizDetailsActivity",
+      "wait_ms": 5001,
+      "thread_states": {
+        "ptrace_stop": 306
+      },
+      "sample": 5
+    },
+    {
+      "activity": "StoryVideoActivity",
+      "wait_ms": 5000,
+      "thread_states": {
+        "ptrace_stop": 344
+      },
+      "sample": 6
+    },
+    {
+      "activity": "StoryVideoActivity",
+      "wait_ms": 5000,
+      "thread_states": {
+        "ptrace_stop": 354
+      },
+      "sample": 7
+    }
+  ]
+}

@@ -23,6 +23,11 @@ if ($LASTEXITCODE) { throw 'Replay gate compilation failed' }
 if ($LASTEXITCODE) { throw 'Replay gate tests failed' }
 
 
+& javac -encoding UTF-8 -d $out (Join-Path $root 'src/app/revanced/bilibili/clean/PlaybackPressure.java') (Join-Path $root 'tests/PlaybackPressureTest.java')
+if ($LASTEXITCODE) { throw 'Playback pressure compilation failed' }
+& java -cp $out app.revanced.bilibili.clean.PlaybackPressureTest
+if ($LASTEXITCODE) { throw 'Playback pressure tests failed' }
+
 # The pinned input is deliberately excluded from Git. Run this regression when available.
 $cli = Join-Path $root 'local/revanced-cli.jar'
 $apk = Join-Path $root 'local/official-9.22.0.apk'

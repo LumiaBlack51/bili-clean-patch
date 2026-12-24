@@ -1,0 +1,149 @@
+[
+  {
+    "clock": "12-24 11:05:53.423",
+    "pid": 12850,
+    "event": "am_proc_start"
+  },
+  {
+    "clock": "12-24 11:08:18.632",
+    "pid": 12850,
+    "event": "polling_idle"
+  },
+  {
+    "clock": "12-24 11:08:51.115",
+    "pid": 12850,
+    "event": "polling_active"
+  },
+  {
+    "clock": "12-24 11:08:54.369",
+    "pid": 12850,
+    "event": "polling_idle"
+  },
+  {
+    "clock": "12-24 11:08:55.749",
+    "pid": 12850,
+    "event": "details_requested"
+  },
+  {
+    "clock": "12-24 11:08:55.815",
+    "pid": 12850,
+    "event": "polling_active"
+  },
+  {
+    "clock": "12-24 11:08:56.004",
+    "pid": 12850,
+    "event": "details_resumed"
+  },
+  {
+    "clock": "12-24 11:08:56.434",
+    "pid": 12850,
+    "event": "details_fullscreen_requested"
+  },
+  {
+    "clock": "12-24 11:09:01.421",
+    "pid": 12850,
+    "event": "polling_idle"
+  },
+  {
+    "clock": "12-24 11:09:05.350",
+    "pid": 12850,
+    "event": "polling_active"
+  },
+  {
+    "clock": "12-24 11:09:08.855",
+    "pid": 12850,
+    "event": "polling_idle"
+  },
+  {
+    "clock": "12-24 11:09:10.435",
+    "pid": 12850,
+    "event": "polling_active"
+  },
+  {
+    "clock": "12-24 11:09:13.703",
+    "pid": 12850,
+    "event": "polling_idle"
+  },
+  {
+    "clock": "12-24 11:09:18.581",
+    "pid": 12850,
+    "event": "polling_active"
+  },
+  {
+    "clock": "12-24 11:09:22.085",
+    "pid": 12850,
+    "event": "polling_idle"
+  },
+  {
+    "clock": "12-24 11:09:23.748",
+    "pid": 12850,
+    "event": "polling_active"
+  },
+  {
+    "clock": "12-24 11:09:27.002",
+    "pid": 12850,
+    "event": "polling_idle"
+  },
+  {
+    "clock": "12-24 11:10:23.682",
+    "pid": 12850,
+    "event": "polling_active"
+  },
+  {
+    "clock": "12-24 11:10:27.189",
+    "pid": 12850,
+    "event": "polling_idle"
+  },
+  {
+    "clock": "12-24 11:10:28.727",
+    "pid": 12850,
+    "event": "polling_active"
+  },
+  {
+    "clock": "12-24 11:10:31.979",
+    "pid": 12850,
+    "event": "polling_idle"
+  },
+  {
+    "clock": "12-24 11:10:35.849",
+    "pid": 12850,
+    "event": "polling_active"
+  },
+  {
+    "clock": "12-24 11:10:39.356",
+    "pid": 12850,
+    "event": "polling_idle"
+  },
+  {
+    "clock": "12-24 11:10:42.451",
+    "pid": 12850,
+    "event": "polling_active"
+  },
+  {
+    "clock": "12-24 11:10:54.765",
+    "pid": 12850,
+    "event": "exit_info",
+    "reason": "USER REQUESTED",
+    "status": 0
+  },
+  {
+    "clock": "12-24 11:10:54.987",
+    "pid": 16183,
+    "event": "am_proc_start"
+  },
+  {
+    "clock": "12-24 11:11:01.135",
+    "pid": 16183,
+    "event": "polling_idle"
+  },
+  {
+    "clock": "12-24 11:11:44.693",
+    "pid": 16183,
+    "event": "polling_active"
+  },
+  {
+    "clock": "12-24 11:11:49.737",
+    "pid": 16183,
+    "event": "polling_idle"
+  }
+]

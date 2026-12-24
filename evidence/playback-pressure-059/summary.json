@@ -1,0 +1,62 @@
+{
+  "direct": {
+    "page": "StoryVideoActivity",
+    "duration": 60.024,
+    "paused_ms": 3705,
+    "resumed_ms": 3713,
+    "final_ms": 8763
+  },
+  "swipes": 20,
+  "media_count": 11,
+  "wide": [
+    {
+      "step": 1,
+      "phase": "cycle",
+      "seconds": 2,
+      "resume_delta_ms": 7,
+      "advanced_ms": 3535,
+      "same_media": true,
+      "observed_s": 2.331
+    },
+    {
+      "step": 2,
+      "phase": "cycle",
+      "seconds": 3,
+      "resume_delta_ms": 17,
+      "advanced_ms": 3527,
+      "same_media": true,
+      "observed_s": 3.312
+    },
+    {
+      "step": 3,
+      "phase": "cycle",
+      "seconds": 55,
+      "resume_delta_ms": 9,
+      "advanced_ms": 3518,
+      "same_media": true,
+      "observed_s": 55.113
+    },
+    {
+      "step": 4,
+      "phase": "cycle",
+      "seconds": 2,
+      "resume_delta_ms": 5,
+      "advanced_ms": 3502,
+      "same_media": true,
+      "observed_s": 2.281
+    }
+  ],
+  "returned": {
+    "step": 4,
+    "phase": "done",
+    "return_same": true,
+    "return_delta": 0
+  },
+  "transparent": {
+    "page": "StoryTransparentActivity",
+    "duration": 41.976,
+    "paused_ms": 4407,
+    "resumed_ms": 4418,
+    "final_ms": 9404
+  }
+}
