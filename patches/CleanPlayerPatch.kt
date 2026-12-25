@@ -11,7 +11,6 @@ import app.revanced.patcher.patch.annotation.Patch
 import app.revanced.patches.bilibili.video.player.fingerprints.PlayerOnPreparedFingerprint
 import app.revanced.patches.bilibili.utils.cloneMutable
 import com.android.tools.smali.dexlib2.Opcode
-import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction11n
 import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.formats.Instruction11n
@@ -65,7 +64,11 @@ object CleanPlayerPatch : BytecodePatch(setOf(PlayerOnPreparedFingerprint)) {
             select?.opcode != Opcode.INVOKE_VIRTUAL || select.registerCount != 3 || select.registerD != 2 ||
             (select as? ReferenceInstruction)?.reference?.toString() != "Lf612;->d(IZ)Ljava/util/List;")
             throw PatchException("Unexpected 9.22 Story preload selector")
-        queue.replaceInstruction(7, BuilderInstruction11n(Opcode.CONST_4, 2, 2))
+        preload.removeInstruction(7)
+        preload.addInstructions(7, """
+            invoke-static {}, Lapp/revanced/bilibili/clean/CleanPlayback;->storyPreloadWindow()I
+            move-result v2
+        """.trimIndent())
 
         // Skip only the speculative mini-app warmup. The real mini-app launch path stays intact.
         // This delayed job starts an extra JS engine and renderer even on a paused Story page.

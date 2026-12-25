@@ -14,7 +14,40 @@ public final class PlaybackPressureTest {
         if (!valid) throw new AssertionError(message);
     }
 
+    private static void activeStory() {
+        PlaybackPressure gate = new PlaybackPressure();
+        AtomicInteger calls = new AtomicInteger();
+        Runnable gc = calls::incrementAndGet;
+        check(gate.preloadWindow(0) == 2, "normal window");
+        gate.playing(0, 1024, 960, () -> true, gc);
+        gate.playing(8000, 1024, 1024, () -> false, gc);
+        check(gate.preloadWindow(8000) == 2, "spike or obsolete player");
+        gate.playing(16000, 961, 961, () -> true, gc);
+        check(gate.preloadWindow(16000) == 1 && gate.preloadWindow(46000) == 2,
+                "limit only future preloads for 30s");
+        gate.playing(48000, 1009, 1009, () -> true, gc);
+        gate.playing(56000, 1009, 992, () -> true, gc);
+        gate.playing(64000, 1009, 1009, () -> true, gc);
+        gate.playing(90000, 1009, 1009, () -> true, gc);
+        check(calls.get() == 0, "stale observation and partial recovery");
+        check(gate.playing(98000, 1009, 1009, () -> true, gc), "two severe samples");
+        check(!gate.ready(157999) && gate.ready(158000), "shared cleanup cooldown");
+        for (int t = 106000; t < 218000; t += 8000)
+            check(!gate.playing(t, 1024, 1024, () -> true, gc), "active cleanup cooldown");
+        check(gate.playing(218000, 1014, 1024, () -> true, gc) && calls.get() == 2,
+                "sustained pressure after cooldown");
+        AtomicInteger token = new AtomicInteger();
+        gate = new PlaybackPressure();
+        gate.playing(0, 1009, 1009, () -> true, gc);
+        check(!gate.playing(8000, 1009, 1009, () -> token.getAndIncrement() == 0, gc),
+                "cancellation before collection");
+        check(gate.check(9000, () -> true, () -> range(0, 1009), gc), "pause cleanup");
+        check(!gate.playing(16000, 1009, 1009, () -> true, gc) && calls.get() == 3,
+                "paused cleanup also throttles active requests");
+    }
+
     public static void main(String[] args) {
+        activeStory();
         String[] full = range(0, 1024);
         check(!PlaybackPressure.crowded(null), "procfs unavailable");
         check(!PlaybackPressure.crowded(range(0, 992)), "temporary descriptor");
@@ -44,6 +77,12 @@ public final class PlaybackPressureTest {
             String[] fds = list.split(",");
             check(new PlaybackPressure().check(0, () -> true, () -> fds, calls::incrementAndGet),
                     "replayed pressure");
+            int low = PlaybackPressure.lowCount(fds);
+            PlaybackPressure active = new PlaybackPressure();
+            check(!active.playing(0, low, low, () -> true, calls::incrementAndGet) &&
+                    active.preloadWindow(0) == 1, "first limit preloading");
+            check(active.playing(8000, low, low, () -> true, calls::incrementAndGet),
+                    "then request cleanup for sustained pressure");
             System.out.println("snapshot size=" + fds.length + " low=" +
                     Arrays.stream(fds).filter(x -> Integer.parseInt(x) < 1024).count());
         }

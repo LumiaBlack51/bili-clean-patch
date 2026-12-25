@@ -261,7 +261,10 @@ object CleanRuntime {
                     return
                 }
                 val playing = media.isPlaying
-                if (playing) leaveRest() else rest()
+                if (playing) {
+                    leaveRest()
+                    CleanPlayback.checkPlaying(host, media)
+                } else rest()
                 CleanPlayback.refresh(host, media, playing)
                 if (!airborne) {
                     replay.reset()

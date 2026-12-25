@@ -9,6 +9,22 @@ spec.loader.exec_module(monitor)
 
 
 class EventTest(unittest.TestCase):
+    def test_story_pressure_counts_only(self):
+        prefix = "12-25 10:59:13.891 123 456 I BiliClean: "
+        sample = "story pressure count=972 low=972 confirm=973 textures=-1 window=1 gc=false after=-1"
+        request = "story pressure count=1222 low=1024 confirm=1009 textures=-1 window=1 gc=true after=914"
+        pause = "paused playback: requested cleanup under FD pressure"
+        log = "\n".join(prefix + s for s in (sample, sample + " private", request, pause))
+        rows = monitor.events(log, "", "")
+        self.assertEqual([r["event"] for r in rows],
+                         ["story_pressure", "story_pressure", "paused_gc_requested"])
+        self.assertEqual(rows[0], dict(clock="12-25 10:59:13.891", pid=123, event="story_pressure",
+                                       fd_count=972, low=972, confirm=973, textures=None,
+                                       preload_window=1, gc_requested=False, low_after=None))
+        self.assertTrue(rows[1]["gc_requested"])
+        self.assertEqual(rows[1]["low_after"], 914)
+        self.assertNotIn("private", str(rows))
+
     def test_story_rotation_and_polling(self):
         system = """12-20 08:31:35.453 774 1905 I wm_set_requested_orientation: [0,tv.danmaku.bili/com.bilibili.video.story.StoryVideoActivity]
 12-20 08:31:36.000 774 1905 I wm_set_requested_orientation: [1,tv.danmaku.bili.fake/com.bilibili.video.story.StoryVideoActivity]

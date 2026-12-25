@@ -1,6 +1,8 @@
 # bili-clean-patch
 
-BiliClean 为 Android 版哔哩哔哩提供界面广告过滤、社区片段跳过和可选播放手势，独立于 PiliPlus。**0.5.10 适配官方 9.22.0（9220300，ARM64）**。[下载安装包与校验文件](https://github.com/LumiaBlack51/bili-clean-patch/releases/tag/v0.5.10) · [兼容性对照与测试记录](docs/host-9.22.0.md)
+BiliClean 为 Android 版哔哩哔哩提供界面广告过滤、社区片段跳过和可选播放手势，独立于 PiliPlus。**0.5.11 适配官方 9.22.0（9220300，ARM64）**。[下载安装包与校验文件](https://github.com/LumiaBlack51/bili-clean-patch/releases/tag/v0.5.11) · [兼容性对照与测试记录](docs/host-9.22.0.md)
+
+**0.5.11** 竖屏连续播放时，资源持续紧张会临时减少相邻视频预加载，并按需请求回收。上下滑和横屏操作保持不变。一加 Ace 6 的偶发闪退仍待真机验证。[发布说明和测试范围](docs/release-0.5.11.md)
 
 **0.5.10** 减少播放控件的重复查找和刷新。竖屏流和普通详情页暂停时，如果低编号文件描述符持续紧张，会请求系统回收闲置资源。一加 Ace 6 的偶发闪退和卡死仍待复测。[发布说明和测试范围](docs/release-0.5.10.md)
 
@@ -79,7 +81,7 @@ PowerShell 7.4+、JDK 17、Git、Android SDK（API 35、Build Tools 35.0.0、NDK
 
 脚本核验 CLI 和宿主 SHA-256，检查每个补丁的执行结果和最终包的 94 个原生库，使用 `local/avd-test.keystore` 生成测试签名。不得用手机备份的已改包 APK 替代原版输入。本次交付使用同一测试签名保持更新连续性；新建密钥会导致同包名无法覆盖更新。
 
-通用 CPU 构建产物为 `local/BiliClean-0.5.10-ssn16-bilibili-9.22.0-arm64.apk`。GitHub 发布包另外包含 SM8550 加速资源，详见[打包说明](docs/ssn-sm8550.md)。`candidate-9.22.0.apk` 只供对照诊断，请勿安装。
+通用 CPU 构建产物为 `local/BiliClean-0.5.11-ssn16-bilibili-9.22.0-arm64.apk`。GitHub 发布包另外包含 SM8550 加速资源，详见[打包说明](docs/ssn-sm8550.md)。`candidate-9.22.0.apk` 只供对照诊断，请勿安装。
 
 ## 验证和交付
 

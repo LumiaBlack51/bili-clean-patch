@@ -1,0 +1,129 @@
+{
+  "before": {
+    "duration_s": 94.795,
+    "samples": 28,
+    "swipes": 20,
+    "media_changes": 20,
+    "media_count": 11,
+    "pause_trials": [
+      {
+        "pause_s": 14.984,
+        "resume_delta_ms": 9,
+        "progress_ms": 6457,
+        "same_media": true,
+        "states": [
+          "PAUSED",
+          "PLAYING",
+          "PAUSED"
+        ]
+      }
+    ],
+    "peak_rss_kib": 952168
+  },
+  "story": {
+    "duration_s": 1221.082,
+    "samples": 219,
+    "swipes": 56,
+    "media_changes": 56,
+    "media_count": 11,
+    "pause_trials": [
+      {
+        "pause_s": 15.053,
+        "resume_delta_ms": 9,
+        "progress_ms": 6653,
+        "same_media": true,
+        "states": [
+          "PAUSED",
+          "PLAYING",
+          "PAUSED"
+        ]
+      },
+      {
+        "pause_s": 15.079,
+        "resume_delta_ms": 9,
+        "progress_ms": 6166,
+        "same_media": true,
+        "states": [
+          "PAUSED",
+          "PLAYING",
+          "PAUSED"
+        ]
+      }
+    ],
+    "peak_rss_kib": 1038312
+  },
+  "resume": {
+    "duration_s": 364.54,
+    "samples": 73,
+    "swipes": 28,
+    "media_changes": 27,
+    "media_count": 11,
+    "pause_trials": [
+      {
+        "pause_s": 15.231,
+        "resume_delta_ms": 8,
+        "progress_ms": 6792,
+        "same_media": true,
+        "states": [
+          "PAUSED",
+          "PLAYING",
+          "PAUSED"
+        ]
+      }
+    ],
+    "peak_rss_kib": 1063228
+  },
+  "same_process": true,
+  "pressure_samples": 190,
+  "limited": 185,
+  "gc": 10,
+  "gc_min_gap_s": 120.412,
+  "paused_gc": 3,
+  "low_range": [
+    793,
+    1023
+  ],
+  "next_available": 10,
+  "next_decreased": 9,
+  "texture_samples": 26,
+  "wide": [
+    {
+      "step": 1,
+      "phase": "cycle",
+      "seconds": 2,
+      "resume_delta_ms": 7,
+      "advanced_ms": 3376,
+      "same_media": true
+    },
+    {
+      "step": 2,
+      "phase": "cycle",
+      "seconds": 3,
+      "resume_delta_ms": 8,
+      "advanced_ms": 3336,
+      "same_media": true
+    },
+    {
+      "step": 3,
+      "phase": "cycle",
+      "seconds": 32,
+      "resume_delta_ms": 7,
+      "advanced_ms": 3494,
+      "same_media": true
+    },
+    {
+      "step": 4,
+      "phase": "cycle",
+      "seconds": 2,
+      "resume_delta_ms": 12,
+      "advanced_ms": 3508,
+      "same_media": true
+    },
+    {
+      "step": 4,
+      "phase": "done",
+      "return_same": true,
+      "return_delta": 0
+    }
+  ]
+}

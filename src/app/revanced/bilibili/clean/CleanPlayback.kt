@@ -94,6 +94,7 @@ object CleanPlayback {
             if (core.get() === activeCore && media.get() === player && owner.get() === host &&
                 CleanRuntime.boundTo(host, player)) {
                 CleanRuntime.signal(player)
+                checkPlaying(host, player)
                 return
             }
             attach(activeCore, player)
@@ -341,6 +342,78 @@ object CleanPlayback {
         generation++
         pressureTask?.let { main.removeCallbacks(it) }
         pressureTask = null
+    }
+
+    @JvmStatic @Keep fun storyPreloadWindow(): Int = pressure.preloadWindow(SystemClock.elapsedRealtime())
+
+    private var nextActiveProbe = 0L
+    private val probing = java.util.concurrent.atomic.AtomicBoolean()
+    private var nextGraphicsSample = 0L
+
+    // Reuse actual playback callbacks. No timer keeps the page, player or video alive.
+    fun checkPlaying(host: Activity, player: IMediaPlayer) {
+        val now = SystemClock.elapsedRealtime()
+        if (now < nextActiveProbe || pressureTask != null || probing.get()) return
+        if (host.javaClass.name != PORTRAIT &&
+            host.javaClass.name != "com.bilibili.video.story.StoryVideoActivity") return
+        nextActiveProbe = now + 1000
+        if (!CleanRuntime.canAccess(host, player) || !host.hasWindowFocus() || host.isInMultiWindowMode ||
+            (Build.VERSION.SDK_INT >= 26 && host.isInPictureInPictureMode) ||
+            !runCatching { player.isPlaying }.getOrDefault(false)) return
+        if (!probing.compareAndSet(false, true)) return
+        nextActiveProbe = now + 8000
+        val token = generation
+        try {
+            Thread({
+                try {
+                    android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND)
+                    probePlaying(token)
+                } catch (_: InterruptedException) {
+                    Thread.currentThread().interrupt()
+                } catch (_: SecurityException) {
+                    // Restricted procfs. Keep the existing player state.
+                } finally {
+                    probing.set(false)
+                }
+            }, "StoryPressure").start()
+        } catch (_: RuntimeException) {
+            probing.set(false)
+        }
+    }
+
+    private fun probePlaying(token: Long) {
+        if (generation != token) return
+        val directory = java.io.File("/proc/self/fd")
+        val names = directory.list() ?: return
+        val first = PlaybackPressure.lowCount(names)
+        if (first < 0) return
+        val second = if (first > 960) {
+            Thread.sleep(500)
+            if (generation != token) return
+            PlaybackPressure.lowCount(directory.list())
+        } else first
+        if (second < 0 || generation != token) return
+        val now = SystemClock.elapsedRealtime()
+        val cleaned = pressure.playing(now, first, second, { generation == token }) {
+            Runtime.getRuntime().gc()
+        }
+        if (generation != token) return
+        // Diagnostics are aggregate counts only. Never persist paths or handles.
+        var textures = -1
+        if (now >= nextGraphicsSample && !cleaned) {
+            nextGraphicsSample = now + 60000
+            textures = 0
+            for (name in names) {
+                if (generation != token) return
+                try {
+                    if (android.system.Os.readlink("/proc/self/fd/$name").startsWith("/dmabuf:SurfaceTexture-")) textures++
+                } catch (e: android.system.ErrnoException) {
+                    if (e.errno != android.system.OsConstants.ENOENT) { textures = -1; break }
+                }
+            }
+        }
+        val after = if (cleaned) PlaybackPressure.lowCount(directory.list()) else -1
+        Log.i("BiliClean", "story pressure count=${names.size} low=$first confirm=$second textures=$textures window=${pressure.preloadWindow(now)} gc=$cleaned after=$after")
     }
 
     private fun checkPaused() {

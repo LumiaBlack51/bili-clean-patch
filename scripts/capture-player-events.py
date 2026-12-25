@@ -9,6 +9,10 @@ import subprocess
 
 PACKAGE = "tv.danmaku.bili"
 LOG = re.compile(r"^(\d\d-\d\d \d\d:\d\d:\d\d\.\d{3})\s+(\d+)\s+(\d+)\s+\w\s+([^ :]+)\s*: (.*)$")
+PRESSURE = re.compile(
+    r"story pressure count=(\d+) low=(\d+) confirm=(\d+) textures=(-?\d+) "
+    r"window=([12]) gc=(true|false) after=(-?\d+)"
+)
 STORY = PACKAGE + "/com.bilibili.video.story."
 PLAYER_PAGES = {STORY + name: name for name in ("StoryVideoActivity", "StoryTransparentActivity")}
 PLAYER_PAGES[PACKAGE + "/com.bilibili.ship.theseus.detail.UnitedBizDetailsActivity"] = "UnitedBizDetailsActivity"
@@ -56,6 +60,16 @@ def events(app_log, system_events, exits):
                 kind = "polling_idle"
             elif tag == "BiliClean" and msg.startswith("playback idle ended ms="):
                 kind = "polling_active"
+            elif tag == "BiliClean" and (probe := PRESSURE.fullmatch(msg)):
+                total, low, confirm, textures, window, gc, after = probe.groups()
+                result.append(dict(clock=clock, pid=int(pid), event="story_pressure",
+                                   fd_count=int(total), low=int(low), confirm=int(confirm),
+                                   textures=None if textures == "-1" else int(textures),
+                                   preload_window=int(window), gc_requested=gc == "true",
+                                   low_after=None if after == "-1" else int(after)))
+                continue
+            elif tag == "BiliClean" and msg == "paused playback: requested cleanup under FD pressure":
+                kind = "paused_gc_requested"
             elif tag == "BiliClean" and msg == "pause-ad blocked":
                 kind = "pause_ad_blocked"
             elif tag == "BiliClean" and msg.startswith("seek-request ") and "automatic=true" in msg:
@@ -103,6 +117,7 @@ def main():
     data = dict(captured=now.isoformat(), events=rows,
                 limits="Buffers expire independently. UID logs may include child processes. "
                        "Compare PID and timestamp. Requests do not confirm navigation or screen rotation. "
+                       "FD counts may include the sampler. A GC request does not confirm reclamation. "
                        "Polling events are not gesture or frame confirmations. No event does not rule out a freeze.")
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(data, indent=2) + "\n", encoding="utf8")
