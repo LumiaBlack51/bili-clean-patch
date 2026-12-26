@@ -7,6 +7,7 @@ import app.revanced.bilibili.patches.main.ApplicationDelegate
 import com.bapis.bilibili.app.playerunite.v1.PlayViewUniteReply
 import com.bapis.bilibili.playershared.BizType
 import com.bilibili.lib.moss.api.MossResponseHandler
+import java.lang.ref.WeakReference
 import java.lang.reflect.InvocationTargetException
 import java.lang.reflect.Proxy
 
@@ -32,15 +33,18 @@ object CleanMetadata {
     @Keep @JvmStatic fun wrap(request: Any, handler: Any?): Any? {
         if (handler == null || request.javaClass.name !=
             "com.bapis.bilibili.app.playerunite.v1.PlayViewUniteReq") return null
-        val owner = ApplicationDelegate.getTopActivity() ?: return null
+        val activity = ApplicationDelegate.getTopActivity() ?: return null
+        val page = WeakReference(activity)
         val slot = Slot()
-        synchronized(identities) { identities[owner] = slot }
+        synchronized(identities) { identities[activity] = slot }
         return Proxy.newProxyInstance(handler.javaClass.classLoader,
             arrayOf(MossResponseHandler::class.java)) { _, method, args ->
             if (method.name == "onNext" || method.name == "onNextForAck") {
                 try {
                     val reply = args?.firstOrNull() as? PlayViewUniteReply
-                    if (reply != null && ApplicationDelegate.getTopActivity() === owner) {
+                    val owner = page.get()
+                    if (reply != null && owner != null && !owner.isDestroyed && !owner.isFinishing &&
+                        ApplicationDelegate.getTopActivity() === owner) {
                         val arc = reply.playArc
                         if (arc.videoType == BizType.BIZ_TYPE_UGC && arc.aid > 0 && arc.cid > 0) {
                             // Borrow only the public audio URLs supplied for this playback.

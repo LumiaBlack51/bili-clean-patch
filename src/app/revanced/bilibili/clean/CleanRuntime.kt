@@ -200,8 +200,14 @@ object CleanRuntime {
         leaveRest()
         gate.resume()
         CleanPlayback.clear()
-        marker?.visibility = android.view.View.GONE
-        manual?.visibility = android.view.View.GONE
+        // Hidden buttons still retain their Activity and the last player via onClick.
+        // The next foreground tick creates new buttons for the current owner.
+        marker?.setOnClickListener(null)
+        (marker?.parent as? ViewGroup)?.removeView(marker)
+        marker = null
+        manual?.setOnClickListener(null)
+        (manual?.parent as? ViewGroup)?.removeView(manual)
+        manual = null
         ui.clear()
     }
 
@@ -211,10 +217,6 @@ object CleanRuntime {
         audio = null
         player.clear()
         activity.clear()
-        (marker?.parent as? ViewGroup)?.removeView(marker)
-        marker = null
-        (manual?.parent as? ViewGroup)?.removeView(manual)
-        manual = null
         pendingSeekUntil = 0L
         if (!keepSelection) {
             cachedDuration = 0L

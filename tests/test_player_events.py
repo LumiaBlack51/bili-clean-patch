@@ -12,7 +12,7 @@ class EventTest(unittest.TestCase):
     def test_story_pressure_counts_only(self):
         prefix = "12-25 10:59:13.891 123 456 I BiliClean: "
         sample = "story pressure count=972 low=972 confirm=973 textures=-1 window=1 gc=false after=-1"
-        request = "story pressure count=1222 low=1024 confirm=1009 textures=-1 window=1 gc=true after=914"
+        request = "story pressure count=1222 low=1024 confirm=1009 textures=-1 window=0 gc=true after=914"
         pause = "paused playback: requested cleanup under FD pressure"
         log = "\n".join(prefix + s for s in (sample, sample + " private", request, pause))
         rows = monitor.events(log, "", "")
@@ -22,6 +22,7 @@ class EventTest(unittest.TestCase):
                                        fd_count=972, low=972, confirm=973, textures=None,
                                        preload_window=1, gc_requested=False, low_after=None))
         self.assertTrue(rows[1]["gc_requested"])
+        self.assertEqual(rows[1]["preload_window"], 0)
         self.assertEqual(rows[1]["low_after"], 914)
         self.assertNotIn("private", str(rows))
 

@@ -2,12 +2,14 @@ package app.revanced.patches.bilibili.clean
 
 import app.revanced.patcher.data.BytecodeContext
 import app.revanced.patcher.extensions.InstructionExtensions.addInstructions
+import app.revanced.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
 import app.revanced.patcher.extensions.InstructionExtensions.removeInstruction
 import app.revanced.patcher.patch.BytecodePatch
 import app.revanced.patcher.patch.PatchException
 import app.revanced.patcher.util.proxy.mutableTypes.MutableMethod.Companion.toMutable
 import app.revanced.patcher.patch.annotation.CompatiblePackage
 import app.revanced.patcher.patch.annotation.Patch
+import app.revanced.patcher.util.smali.ExternalLabel
 import app.revanced.patches.bilibili.video.player.fingerprints.PlayerOnPreparedFingerprint
 import app.revanced.patches.bilibili.utils.cloneMutable
 import com.android.tools.smali.dexlib2.Opcode
@@ -59,16 +61,22 @@ object CleanPlayerPatch : BytecodePatch(setOf(PlayerOnPreparedFingerprint)) {
         val queue = preload.implementation ?: throw PatchException("Missing Story preload body")
         val window = queue.instructions.getOrNull(7) as? Instruction11n
         val select = queue.instructions.getOrNull(9) as? FiveRegisterInstruction
+        val empty = queue.instructions.getOrNull(12) as? Instruction11n
         if (preload.parameterTypes.isNotEmpty() || preload.returnType != "V" ||
             window?.opcode != Opcode.CONST_4 || window.registerA != 2 || window.narrowLiteral != 5 ||
+            empty?.opcode != Opcode.CONST_4 || empty.registerA != 1 || empty.narrowLiteral != 0 ||
             select?.opcode != Opcode.INVOKE_VIRTUAL || select.registerCount != 3 || select.registerD != 2 ||
             (select as? ReferenceInstruction)?.reference?.toString() != "Lf612;->d(IZ)Ljava/util/List;")
             throw PatchException("Unexpected 9.22 Story preload selector")
+        // A zero argument to d() still allows nested multi-part selection. Instead
+        // follow the host's no-queue path so it releases its own preload group.
+        val noQueue = ExternalLabel("no_queue", queue.instructions[12])
         preload.removeInstruction(7)
-        preload.addInstructions(7, """
+        preload.addInstructionsWithLabels(7, """
             invoke-static {}, Lapp/revanced/bilibili/clean/CleanPlayback;->storyPreloadWindow()I
             move-result v2
-        """.trimIndent())
+            if-eqz v2, :no_queue
+        """.trimIndent(), noQueue)
 
         // Skip only the speculative mini-app warmup. The real mini-app launch path stays intact.
         // This delayed job starts an extra JS engine and renderer even on a paused Story page.

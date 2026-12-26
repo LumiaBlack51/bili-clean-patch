@@ -1,3 +1,4 @@
+param([string]$PatchedApk)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 $out = Join-Path $root 'build/core-test'
@@ -39,4 +40,12 @@ if ((Test-Path -LiteralPath $cli) -and (Test-Path -LiteralPath $apk)) {
     if ($LASTEXITCODE) { throw 'Notification artwork tests failed' }
 } else {
     Write-Output 'Skipped notification artwork test. Requires the 9.22.0 APK and patch CLI.'
+}
+
+if ($PatchedApk) {
+    if (!(Test-Path -LiteralPath $PatchedApk -PathType Leaf)) { throw 'Patched APK not found' }
+    & javac -encoding UTF-8 -cp $cli -d $out (Join-Path $root 'tests/StoryPreloadTest.java')
+    if ($LASTEXITCODE) { throw 'Story preload test compilation failed' }
+    & java -Xmx1200m -cp "$out$([IO.Path]::PathSeparator)$cli" StoryPreloadTest $PatchedApk
+    if ($LASTEXITCODE) { throw 'Story preload routing check failed' }
 }

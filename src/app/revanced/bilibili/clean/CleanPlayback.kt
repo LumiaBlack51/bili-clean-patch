@@ -346,14 +346,14 @@ object CleanPlayback {
 
     @JvmStatic @Keep fun storyPreloadWindow(): Int = pressure.preloadWindow(SystemClock.elapsedRealtime())
 
-    private var nextActiveProbe = 0L
+    @Volatile private var nextActiveProbe = 0L
     private val probing = java.util.concurrent.atomic.AtomicBoolean()
     private var nextGraphicsSample = 0L
 
     // Reuse actual playback callbacks. No timer keeps the page, player or video alive.
     fun checkPlaying(host: Activity, player: IMediaPlayer) {
         val now = SystemClock.elapsedRealtime()
-        if (now < nextActiveProbe || pressureTask != null || probing.get()) return
+        if (probing.get() || now < nextActiveProbe || pressureTask != null) return
         if (host.javaClass.name != PORTRAIT &&
             host.javaClass.name != "com.bilibili.video.story.StoryVideoActivity") return
         nextActiveProbe = now + 1000
@@ -361,7 +361,6 @@ object CleanPlayback {
             (Build.VERSION.SDK_INT >= 26 && host.isInPictureInPictureMode) ||
             !runCatching { player.isPlaying }.getOrDefault(false)) return
         if (!probing.compareAndSet(false, true)) return
-        nextActiveProbe = now + 8000
         val token = generation
         try {
             Thread({
@@ -373,6 +372,7 @@ object CleanPlayback {
                 } catch (_: SecurityException) {
                     // Restricted procfs. Keep the existing player state.
                 } finally {
+                    nextActiveProbe = pressure.nextProbeAt(now, generation != token)
                     probing.set(false)
                 }
             }, "StoryPressure").start()
@@ -387,7 +387,7 @@ object CleanPlayback {
         val names = directory.list() ?: return
         val first = PlaybackPressure.lowCount(names)
         if (first < 0) return
-        val second = if (first > 960) {
+        val second = if (first > PlaybackPressure.LIMIT) {
             Thread.sleep(500)
             if (generation != token) return
             PlaybackPressure.lowCount(directory.list())

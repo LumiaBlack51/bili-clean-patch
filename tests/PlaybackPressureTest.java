@@ -25,12 +25,12 @@ public final class PlaybackPressureTest {
         gate.playing(16000, 961, 961, () -> true, gc);
         check(gate.preloadWindow(16000) == 1 && gate.preloadWindow(46000) == 2,
                 "limit only future preloads for 30s");
-        gate.playing(48000, 1009, 1009, () -> true, gc);
+        gate.playing(48000, 1008, 1008, () -> true, gc);
         gate.playing(56000, 1009, 992, () -> true, gc);
-        gate.playing(64000, 1009, 1009, () -> true, gc);
-        gate.playing(90000, 1009, 1009, () -> true, gc);
+        gate.playing(64000, 1008, 1008, () -> true, gc);
+        gate.playing(90000, 1008, 1008, () -> true, gc);
         check(calls.get() == 0, "stale observation and partial recovery");
-        check(gate.playing(98000, 1009, 1009, () -> true, gc), "two severe samples");
+        check(gate.playing(98000, 1008, 1008, () -> true, gc), "two severe samples");
         check(!gate.ready(157999) && gate.ready(158000), "shared cleanup cooldown");
         for (int t = 106000; t < 218000; t += 8000)
             check(!gate.playing(t, 1024, 1024, () -> true, gc), "active cleanup cooldown");
@@ -38,7 +38,7 @@ public final class PlaybackPressureTest {
                 "sustained pressure after cooldown");
         AtomicInteger token = new AtomicInteger();
         gate = new PlaybackPressure();
-        gate.playing(0, 1009, 1009, () -> true, gc);
+        gate.playing(0, 1008, 1008, () -> true, gc);
         check(!gate.playing(8000, 1009, 1009, () -> token.getAndIncrement() == 0, gc),
                 "cancellation before collection");
         check(gate.check(9000, () -> true, () -> range(0, 1009), gc), "pause cleanup");
@@ -46,8 +46,31 @@ public final class PlaybackPressureTest {
                 "paused cleanup also throttles active requests");
     }
 
+    private static void rapidSwipes() {
+        PlaybackPressure gate = new PlaybackPressure();
+        AtomicInteger calls = new AtomicInteger();
+        Runnable gc = calls::incrementAndGet;
+        check(gate.nextProbeAt(0, false) == 8000, "normal interval");
+        check(gate.nextProbeAt(0, true) == 1000, "cancelled confirmation can retry on next player");
+        check(!gate.playing(0, 1024, 1024, () -> false, gc) && gate.preloadWindow(0) == 2,
+                "cancelled critical read must not change the queue");
+        check(!gate.playing(1000, 1024, 992, () -> true, gc) && gate.preloadWindow(1000) == 1,
+                "a single critical observation does not stop preloads");
+        check(gate.nextProbeAt(1000, false) == 7000, "limited interval");
+        check(!gate.playing(7000, 1024, 1008, () -> true, gc) && gate.preloadWindow(7000) == 0,
+                "severe but not critical on second read");
+        check(gate.playing(8000, 1009, 1024, () -> true, gc), "first confirmed critical probe");
+        check(gate.preloadWindow(19999) == 0 && gate.preloadWindow(20000) == 1 &&
+                gate.preloadWindow(38000) == 2, "recover preload in stages");
+        check(!gate.playing(127999, 1024, 1024, () -> true, gc) && gate.preloadWindow(127999) == 0,
+                "still limit preloads during active cooldown");
+        check(gate.playing(128000, 1024, 1024, () -> true, gc) && calls.get() == 2,
+                "critical pressure respects the full cooldown");
+    }
+
     public static void main(String[] args) {
         activeStory();
+        rapidSwipes();
         String[] full = range(0, 1024);
         check(!PlaybackPressure.crowded(null), "procfs unavailable");
         check(!PlaybackPressure.crowded(range(0, 992)), "temporary descriptor");
@@ -79,10 +102,11 @@ public final class PlaybackPressureTest {
                     "replayed pressure");
             int low = PlaybackPressure.lowCount(fds);
             PlaybackPressure active = new PlaybackPressure();
-            check(!active.playing(0, low, low, () -> true, calls::incrementAndGet) &&
-                    active.preloadWindow(0) == 1, "first limit preloading");
-            check(active.playing(8000, low, low, () -> true, calls::incrementAndGet),
-                    "then request cleanup for sustained pressure");
+            boolean immediate = active.playing(0, low, low, () -> true, calls::incrementAndGet);
+            check(active.preloadWindow(0) == 0 && immediate == (low > 1008),
+                    "stop speculative work and prioritize confirmed critical samples");
+            check(active.playing(6000, low, low, () -> true, calls::incrementAndGet) != immediate,
+                    "exactly one cleanup across two probes");
             System.out.println("snapshot size=" + fds.length + " low=" +
                     Arrays.stream(fds).filter(x -> Integer.parseInt(x) < 1024).count());
         }

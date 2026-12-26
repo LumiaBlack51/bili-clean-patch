@@ -11,7 +11,7 @@ PACKAGE = "tv.danmaku.bili"
 LOG = re.compile(r"^(\d\d-\d\d \d\d:\d\d:\d\d\.\d{3})\s+(\d+)\s+(\d+)\s+\w\s+([^ :]+)\s*: (.*)$")
 PRESSURE = re.compile(
     r"story pressure count=(\d+) low=(\d+) confirm=(\d+) textures=(-?\d+) "
-    r"window=([12]) gc=(true|false) after=(-?\d+)"
+    r"window=([012]) gc=(true|false) after=(-?\d+)"
 )
 STORY = PACKAGE + "/com.bilibili.video.story."
 PLAYER_PAGES = {STORY + name: name for name in ("StoryVideoActivity", "StoryTransparentActivity")}

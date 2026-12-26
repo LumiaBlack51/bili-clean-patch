@@ -7,14 +7,27 @@ import java.util.function.Supplier;
 /** Ask ART to collect unreachable objects only during sustained, low-numbered FD pressure. */
 final class PlaybackPressure {
     private static final int RANGE = 1024, RESERVE = 32;
+    static final int LIMIT = RANGE - 64;
+    private static final int SEVERE = RANGE - RESERVE, CRITICAL = RANGE - 16;
     private volatile long nextCheck;
 
     private volatile long limitedUntil;
+    private volatile long stopUntil;
     private long lastSevere = -1;
     private long nextActiveCleanup;
 
     // Only the Story selector reads this on its hot path. Never wait for a worker here.
-    int preloadWindow(long now) { return now < limitedUntil ? 1 : 2; }
+    int preloadWindow(long now) {
+        if (now < stopUntil) return 0;
+        return now < limitedUntil ? 1 : 2;
+    }
+
+    // Only a completed probe earns the full interval. A swipe during the confirmation
+    // read should leave the next player's callbacks eligible after a short backoff.
+    long nextProbeAt(long started, boolean cancelled) {
+        if (cancelled) return started + 1000;
+        return started + (started < limitedUntil ? 6000 : 8000);
+    }
 
     static int lowCount(String[] names) {
         if (names == null) return -1;
@@ -34,23 +47,25 @@ final class PlaybackPressure {
     static boolean crowded(String[] names) {
         int low = lowCount(names);
         // Directory enumeration can occupy one temporary slot.
-        return low > RANGE - RESERVE;
+        return low > SEVERE;
     }
 
-    // Two reads in one probe must agree. First reduce future speculative work.
-    // Require a second sustained observation before asking ART to run during playback.
+    // Do not depend on a second playback interval if BOTH reads are already critical.
+    // Even then the shared pause and active collection cooldowns apply.
     synchronized boolean playing(long now, int first, int second, BooleanSupplier current, Runnable collect) {
         if (!current.getAsBoolean()) return false;
         int low = Math.min(first, second);
-        if (low > RANGE - 64) limitedUntil = now + 30000;
-        if (low <= RANGE - RESERVE) {
+        if (low > LIMIT) limitedUntil = now + 30000;
+        if (low <= SEVERE) {
             lastSevere = -1;
             return false;
         }
+        stopUntil = now + 12000;
         long previous = lastSevere;
-        lastSevere = now;
-        if (previous < 0 || now - previous < 5000 || now - previous > 20000 ||
-                !ready(now) || now < nextActiveCleanup || !current.getAsBoolean()) return false;
+        boolean sustained = previous >= 0 && now - previous >= 5000 && now - previous <= 20000;
+        if (previous < 0 || now - previous >= 5000) lastSevere = now;
+        if (low <= CRITICAL && !sustained) return false;
+        if (!ready(now) || now < nextActiveCleanup || !current.getAsBoolean()) return false;
         nextCheck = now + 60000;
         nextActiveCleanup = now + 120000;
         collect.run();
