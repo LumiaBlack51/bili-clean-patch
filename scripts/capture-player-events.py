@@ -8,7 +8,7 @@ import re
 import subprocess
 
 PACKAGE = "tv.danmaku.bili"
-LOG = re.compile(r"^(\d\d-\d\d \d\d:\d\d:\d\d\.\d{3})\s+(\d+)\s+(\d+)\s+\w\s+([^ :]+)\s*: (.*)$")
+LOG = re.compile(r"^((?:\d{4}-)?\d\d-\d\d \d\d:\d\d:\d\d\.\d{3})\s+(\d+)\s+(\d+)\s+\w\s+([^ :]+)\s*: (.*)$")
 PRESSURE = re.compile(
     r"story pressure count=(\d+) low=(\d+) confirm=(\d+) textures=(-?\d+) "
     r"window=([012]) gc=(true|false) after=(-?\d+)"
@@ -27,7 +27,39 @@ ORIENTATIONS = {"0": "landscape", "1": "portrait", "6": "sensor_landscape",
                 "8": "reverse_landscape", "11": "user_landscape"}
 
 
-def events(app_log, system_events, exits):
+def chronological(rows, captured):
+    # Older captures may lack logcat's year modifier. Treat the short-lived
+    # buffers as close to the device clock, never rewrite dated exit records.
+    dated = [r["clock"] for r in rows if len(r["clock"]) == 23]
+    anchor = captured or (datetime.fromisoformat(max(dated)) if dated else None)
+    if not anchor and rows:
+        # Relative ordering only. The leap year here is never emitted as fact.
+        anchor = datetime.fromisoformat("2000-" + rows[0]["clock"])
+
+    def sort_key(row):
+        clock = row["clock"]
+        if len(clock) == 23:
+            return clock
+        candidates = []
+        for year in (anchor.year - 1, anchor.year, anchor.year + 1):
+            try:
+                candidates.append(datetime.fromisoformat(f"{year}-{clock}"))
+            except ValueError:  # Feb 29
+                continue
+        if not candidates:
+            row["year_inferred"] = None
+            return clock
+        nearest = min(candidates, key=lambda t: abs(t - anchor))
+        stamp = nearest.isoformat(" ", timespec="milliseconds")
+        if captured or dated:
+            row.update(clock=stamp, year_inferred=True)
+        else:
+            row["year_inferred"] = None
+        return stamp
+    return sorted(rows, key=sort_key)
+
+
+def events(app_log, system_events, exits, captured=None):
     result = []
     for log, system in ((app_log, False), (system_events, True)):
         for line in log.splitlines():
@@ -85,13 +117,13 @@ def events(app_log, system_events, exits):
                 row["tid"] = int(tid)
             result.append(row)
     for block in exits.split("ApplicationExitInfo #")[1:]:
-        stamp = re.search(r"timestamp=\d{4}-(\d\d-\d\d \d\d:\d\d:\d\d\.\d{3}) pid=(\d+)\b", block)
+        stamp = re.search(r"timestamp=(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\.\d{3}) pid=(\d+)\b", block)
         reason = re.search(r"\bprocess=tv\.danmaku\.bili reason=(\d+) "
                            r"\(([A-Z_ ]+(?:\([A-Z_ ]+\))?)\).*? status=(\d+)", block)
         if stamp and reason:
             result.append(dict(clock=stamp[1], pid=int(stamp[2]), event="exit_info",
                                reason=reason[2], status=int(reason[3])))
-    return sorted(result, key=lambda row: row["clock"])
+    return chronological(result, captured)
 
 
 def main():
@@ -110,10 +142,10 @@ def main():
     if not uid:
         parser.error("No Bili app for current Android user")
     now = datetime.fromisoformat(shell("date +%Y-%m-%dT%H:%M:%S").strip())
-    app = shell(f"logcat -b main -b crash -d --uid={uid[1]} -v threadtime -s BiliClean:I CleanRoute:I libc:F")
-    system = shell("logcat -b events -d -v threadtime -s am_anr:I am_crash:I am_proc_died:I am_proc_start:I"
+    app = shell(f"logcat -b main -b crash -d --uid={uid[1]} -v threadtime -v year -s BiliClean:I CleanRoute:I libc:F")
+    system = shell("logcat -b events -d -v threadtime -v year -s am_anr:I am_crash:I am_proc_died:I am_proc_start:I"
                    " wm_set_requested_orientation:I | grep -F 'tv.danmaku.bili' || true")
-    rows = events(app, system, shell("dumpsys activity exit-info tv.danmaku.bili"))
+    rows = events(app, system, shell("dumpsys activity exit-info tv.danmaku.bili"), now)
     data = dict(captured=now.isoformat(), events=rows,
                 limits="Buffers expire independently. UID logs may include child processes. "
                        "Compare PID and timestamp. Requests do not confirm navigation or screen rotation. "

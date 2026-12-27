@@ -72,6 +72,9 @@ public final class ManualStoryEntryTest extends PlaybackControlsTest {
         Intent[] routes = {
             new Intent().putExtra("id", Long.toString(AID)), new Intent().putExtra("avid", AID),
             new Intent().putExtra("aid", AID), new Intent().putExtra("id", BV), new Intent().putExtra("bvid", BV),
+            new Intent().putExtra("id", 0).putExtra("aid", AID),
+            new Intent().putExtra("id", -1).putExtra("avid", AID),
+            new Intent().putExtra("avid", 0).putExtra("aid", AID),
             new Intent().putExtra("story_item", "{\"player_args\":{\"aid\":" + AID + "}}"),
             new Intent().putExtra("story_item", "{\"bvid\":\"" + BV + "\"}")
         };
@@ -92,7 +95,15 @@ public final class ManualStoryEntryTest extends PlaybackControlsTest {
         for (int i = 0; i < invalid.length; i++) {
             Activity a = fixture(invalid[i]); check(items(one).isEmpty(), "unknown/invalid/unrelated route grants no exemption " + i); leave(a);
         }
-        Activity a = fixture(routes[0]), b = fixture(routes[4]);
+        Activity a = fixture(routes[0]), b = fixture(new Intent().putExtra("id", "170002"));
+        Object other = json("\"player_args\":{\"aid\":170002}," + metadata[4]);
+        List<?> both = Arrays.asList(target, other);
+        check(items(both).equals(Collections.singletonList(other)), "only top Story entry survives");
+        enter(b, new Intent());
+        check(items(both).isEmpty(), "empty route cannot inherit the lower entry");
+        leave(b);
+        check(items(both).equals(one), "return restores the lower entry");
+        enter(b, routes[4]);
         leave(a); check(items(one).equals(one), "closing one stacked entry keeps the other explicit entry");
         enter(b, new Intent().putExtra("id", "170002"));
         check(items(one).isEmpty(), "new entry replaces old identity without permanent whitelist");

@@ -1,3 +1,4 @@
+from datetime import datetime
 import importlib.util
 from pathlib import Path
 import unittest
@@ -9,6 +10,33 @@ spec.loader.exec_module(monitor)
 
 
 class EventTest(unittest.TestCase):
+    def test_year_boundary_and_historical_exits(self):
+        app = "12-31 23:59:59.901 1001 1222 I BiliClean: story pressure count=1222 low=1024 confirm=1009 textures=-1 window=0 gc=true after=914"
+        system = "01-01 00:00:00.145 111 222 I am_proc_died: [0,1001,tv.danmaku.bili,0,2]"
+        exits = """ApplicationExitInfo #0: timestamp=2027-01-01 00:00:00.145 pid=1001 process=tv.danmaku.bili reason=2 (SIGNALED) status=6
+ApplicationExitInfo #1: timestamp=2025-12-31 23:59:59.999 pid=2001 process=tv.danmaku.bili reason=2 (SIGNALED) status=6"""
+        for dated in (False, True):
+            rows = monitor.events(("2026-" if dated else "") + app, ("2027-" if dated else "") + system, exits)
+            self.assertEqual([r["event"] for r in rows],
+                             ["exit_info", "story_pressure", "am_proc_died", "exit_info"])
+            self.assertEqual([r["clock"][:4] for r in rows], ["2025", "2026", "2027", "2027"])
+            self.assertEqual(rows[1].get("year_inferred", False), not dated)
+
+    def test_same_year_midnight(self):
+        rows = monitor.events("2026-12-30 23:59:59.999 10 11 F libc: Fatal signal",
+                              "2026-12-31 00:00:00.001 111 222 I am_proc_died: [0,10,tv.danmaku.bili,0,2]", "")
+        self.assertEqual([r["event"] for r in rows], ["fatal_signal", "am_proc_died"])
+
+    def test_device_clock_precedes_historical_exit_as_reference(self):
+        app = "12-31 23:59:59.901 1001 1222 F libc: Fatal signal"
+        system = "01-01 00:00:00.145 111 222 I am_proc_died: [0,1001,tv.danmaku.bili,0,2]"
+        old = "ApplicationExitInfo #0: timestamp=2024-12-21 13:10:00.001 pid=1001 process=tv.danmaku.bili reason=2 (SIGNALED) status=6"
+        rows = monitor.events(app, system, old, datetime(2027, 1, 1))
+        self.assertEqual([r["clock"][:4] for r in rows], ["2024", "2026", "2027"])
+        relative = monitor.events(app, system, "")
+        self.assertEqual([r["event"] for r in relative], ["fatal_signal", "am_proc_died"])
+        self.assertIsNone(relative[0]["year_inferred"])
+
     def test_story_pressure_counts_only(self):
         prefix = "12-25 10:59:13.891 123 456 I BiliClean: "
         sample = "story pressure count=972 low=972 confirm=973 textures=-1 window=1 gc=false after=-1"
@@ -18,7 +46,7 @@ class EventTest(unittest.TestCase):
         rows = monitor.events(log, "", "")
         self.assertEqual([r["event"] for r in rows],
                          ["story_pressure", "story_pressure", "paused_gc_requested"])
-        self.assertEqual(rows[0], dict(clock="12-25 10:59:13.891", pid=123, event="story_pressure",
+        self.assertEqual(rows[0], dict(clock="12-25 10:59:13.891", year_inferred=None, pid=123, event="story_pressure",
                                        fd_count=972, low=972, confirm=973, textures=None,
                                        preload_window=1, gc_requested=False, low_after=None))
         self.assertTrue(rows[1]["gc_requested"])
@@ -34,7 +62,7 @@ class EventTest(unittest.TestCase):
 12-20 08:31:45.200 10655 10655 I BiliClean: markers video=private
 12-20 08:31:48.458 10655 10655 I BiliClean: playback idle ended ms=3259"""
         rows = monitor.events(app, system, "")
-        self.assertEqual(rows[0], dict(clock="12-20 08:31:35.453", page="StoryVideoActivity",
+        self.assertEqual(rows[0], dict(clock="12-20 08:31:35.453", year_inferred=None, page="StoryVideoActivity",
                                        event="orientation_request", orientation="landscape"))
         self.assertEqual([r["event"] for r in rows[1:]], ["polling_idle", "polling_active"])
         self.assertNotIn("private", str(rows).lower())
@@ -76,8 +104,8 @@ class EventTest(unittest.TestCase):
           process=tv.danmaku.bili reason=5 (APP CRASH(NATIVE)) subreason=0 (UNKNOWN) status=6"""
         rows = monitor.events("", system, exits)
         self.assertEqual(rows, [
-            dict(clock="12-20 16:46:54.876", event="am_crash", pid=None),
-            dict(clock="12-20 16:46:54.886", event="exit_info", pid=25084,
+            dict(clock="2026-12-20 16:46:54.876", year_inferred=True, event="am_crash", pid=None),
+            dict(clock="2026-12-20 16:46:54.886", event="exit_info", pid=25084,
                  reason="APP CRASH(NATIVE)", status=6)
         ])
 
@@ -89,7 +117,7 @@ class EventTest(unittest.TestCase):
           timestamp=2026-12-20 11:38:43.960 pid=22251 realUid=10335
           process=tv.danmaku.bili:web reason=16 (PACKAGE UPDATED) subreason=0 (UNKNOWN) status=0"""
         self.assertEqual(monitor.events("", "", raw), [
-            dict(clock="12-20 11:39:19.799", pid=24983, event="exit_info", reason="SIGNALED", status=6)
+            dict(clock="2026-12-20 11:39:19.799", pid=24983, event="exit_info", reason="SIGNALED", status=6)
         ])
 
 

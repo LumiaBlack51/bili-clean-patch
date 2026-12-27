@@ -100,14 +100,12 @@ object CleanContent {
         if (items == null || (!Settings.CleanPromotion() && !Settings.CleanMall() && !Settings.CleanPaidPromotion() &&
                     !Settings.CleanSelectedCourses() && !Settings.CleanStoryCourses() && !Settings.CleanLockedUpower() &&
                     !Settings.CleanShoppingBag() && !Settings.CleanShortDrama())) return items
-        val selected = CleanStoryEntry.selections()
+        val selected = CleanStoryEntry.selection()
         return items.filter { item ->
             if (item == null || item.javaClass.name != "com.bilibili.video.story.StoryDetail") true
             // Match the entry identity, never the first row of each recommendation page.
-            else if (selected.isNotEmpty() && selected.any { (aid, bvid) ->
-                    (aid > 0L && (call(item, "getAid") as? Number)?.toLong() == aid) ||
-                        (bvid != null && call(item, "getBvid") == bvid)
-                }) true
+            else if (selected != null && ((call(item, "getAid") as? Number)?.toLong() == selected.aid ||
+                        call(item, "getBvid") == selected.bvid)) true
             else if (Settings.CleanShortDrama() && CleanShortDrama.story(item)) false
             else {
                 val promoted = Settings.CleanPromotion() &&

@@ -15,8 +15,12 @@ import java.lang.reflect.Proxy
 object CleanMetadata {
     class Media(val aid: Long, val cid: Long, val audio: List<String>) { val identity = aid to cid }
     // A new slot invalidates every earlier request for this Activity, even on A -> B -> A.
-    private class Slot(var media: Media? = null)
+    private class Slot(var media: Media? = null) {
+        val token = Any()
+        var pending = media == null
+    }
     private val identities = java.util.WeakHashMap<Activity, Slot>()
+    fun session(owner: Activity): Any? = synchronized(identities) { identities[owner]?.token }
     fun current(owner: Activity): Pair<Long, Long>? = media(owner)?.identity
     fun media(owner: Activity): Media? = synchronized(identities) { identities[owner]?.media }
 
@@ -39,12 +43,17 @@ object CleanMetadata {
         synchronized(identities) { identities[activity] = slot }
         return Proxy.newProxyInstance(handler.javaClass.classLoader,
             arrayOf(MossResponseHandler::class.java)) { _, method, args ->
-            if (method.name == "onNext" || method.name == "onNextForAck") {
+            if (method.name == "onCompleted" || method.name == "onError") {
+                // A completed request without a usable reply must still block a cross-part
+                // transfer. Only a new request can replace that slot.
+                synchronized(identities) { slot.pending = false }
+            } else if (method.name == "onNext" || method.name == "onNextForAck") {
                 try {
                     val reply = args?.firstOrNull() as? PlayViewUniteReply
                     val owner = page.get()
-                    if (reply != null && owner != null && !owner.isDestroyed && !owner.isFinishing &&
-                        ApplicationDelegate.getTopActivity() === owner) {
+                    // The reply belongs to the requesting page even while another page
+                    // covers it. CleanRuntime checks foreground ownership before use.
+                    if (reply != null && owner != null && !owner.isDestroyed && !owner.isFinishing) {
                         val arc = reply.playArc
                         if (arc.videoType == BizType.BIZ_TYPE_UGC && arc.aid > 0 && arc.cid > 0) {
                             // Borrow only the public audio URLs supplied for this playback.
@@ -60,7 +69,8 @@ object CleanMetadata {
                             val item = Media(arc.aid, arc.cid, urls)
                             // Parsing may overlap another request. Check and publish atomically.
                             val accepted = synchronized(identities) {
-                                if (identities[owner] !== slot) return@synchronized false
+                                if (identities[owner] !== slot || !slot.pending ||
+                                    owner.isDestroyed || owner.isFinishing) return@synchronized false
                                 slot.media = item
                                 true
                             }

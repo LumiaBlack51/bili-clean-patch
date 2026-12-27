@@ -29,7 +29,8 @@ object AirborneConfigDialog {
             }
         })
         addView(TextView(context).apply {
-            text = "自动模式先查 ${AirborneSources.PRIMARY}，失败或无匹配标记时改查 ${AirborneSources.BACKUP}。只查询视频编号、分集编号和分类，无需登录。选定单个地址后只查该源。"
+            text = "自动模式先查 ${AirborneSources.PRIMARY}，失败或无匹配标记时改查 ${AirborneSources.BACKUP}。只查询视频编号、分集编号和分类，无需登录。\n" +
+                "手选地址只显示该源的标记。若开启「本地识别广告」且赞助分类为「跳过一次」或「总是跳过」，所选源返回空列表时仍会向其余主备源核对。要只查一个地址，请手选该地址并关闭「本地识别广告」。"
             textSize = 14f; setPadding(0, pad, 0, pad)
         })
         addView(TextView(context).apply {

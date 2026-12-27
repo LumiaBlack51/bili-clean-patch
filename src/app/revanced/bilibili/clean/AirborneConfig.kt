@@ -28,6 +28,7 @@ object AirborneConfig {
     fun source(context: Context) = AirborneSources.normalize(prefs(context).getString("source", null))
     fun saveSource(context: Context, source: String) {
         prefs(context).edit().putString("source", AirborneSources.normalize(source)).apply()
+        CleanRuntime.configurationChanged()
     }
     fun mode(context: Context, category: String): SkipEngine.Mode {
         val fallback = if (category == "sponsor" && Settings.CleanAutoSkip()) SkipEngine.Mode.ONCE else SkipEngine.Mode.SHOW
@@ -35,6 +36,7 @@ object AirborneConfig {
     }
     fun save(context: Context, category: String, mode: SkipEngine.Mode) {
         prefs(context).edit().putString(category, mode.name).apply()
+        CleanRuntime.configurationChanged()
     }
     fun color(key: String) = category(key)?.color ?: 0xffaaaaaa.toInt()
     fun title(key: String) = category(key)?.title ?: key

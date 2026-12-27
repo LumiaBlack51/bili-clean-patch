@@ -31,7 +31,9 @@ public final class SkipEngine {
         }
         return generation;
     }
-    public void reset() { video = ""; generation++; segments = Collections.emptyList(); handled.clear(); }
+    /** Refresh a source or policy without forgetting ONCE acknowledgements for this part. */
+    public void clearMarkers() { generation++; segments = Collections.emptyList(); }
+    public void reset() { video = ""; clearMarkers(); handled.clear(); }
     public boolean load(long requestGeneration, List<Segment> values, long duration) {
         if (requestGeneration != generation) return false;
         List<Segment> valid = new ArrayList<>();

@@ -13,9 +13,11 @@ SAMPLES = (2, 6, 12, 19, 26, 36, 48, 55, 58, 62)
 
 
 def playing(session):
-    return bool(re.search(
-        r"package=tv\.danmaku\.bili\b(?:(?!package=).)*?state=PlaybackState \{state=PLAYING\(3\)",
-        session, re.S))
+    for block in re.split(r"(?m)^[ \t]*package=", session)[1:]:
+        name, _, state = block.partition("\n")
+        if name.strip() == PACKAGE and "state=PlaybackState {state=PLAYING(3)" in state:
+            return True
+    return False
 
 
 def validate(rows, markers):

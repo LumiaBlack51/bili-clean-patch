@@ -32,6 +32,12 @@ class PlaybackEvidenceTest(unittest.TestCase):
         other = "package=other.player\n"
         self.assertFalse(smoke["playing"](target + other + play))
         self.assertTrue(smoke["playing"](other + target + play))
+        paused = "state=PlaybackState {state=PAUSED(2), position=2000}\n"
+        for suffix in (".hd", ".beta", "_beta"):
+            with self.subTest(suffix=suffix):
+                session = target + paused + "package=tv.danmaku.bili" + suffix + "\n" + play
+                self.assertFalse(smoke["playing"](session))
+                self.assertTrue(smoke["playing"](session + "\n  " + target + play))
 
 
 if __name__ == "__main__":

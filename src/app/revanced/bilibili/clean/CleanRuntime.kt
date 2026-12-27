@@ -36,7 +36,11 @@ object CleanRuntime {
     private var player = WeakReference<IMediaPlayer>(null)
     private var activity = WeakReference<Activity>(null)
     private var marker: TextView? = null
-    private var key = ""
+    // Requests depend on settings. Replay and ONCE history belong to the video part.
+    private data class Selection(val id: Pair<String, Long>, val source: String, val local: Boolean) {
+        val video = "${id.first}:${id.second}"
+    }
+    private var selection: Selection? = null
     @Volatile private var epoch = 0L
     private var fallback: (() -> Unit)? = null
     private var localRunning = false
@@ -58,7 +62,7 @@ object CleanRuntime {
             epoch++
             awaitingCommunity = false
             recheck = true
-            localEngine.load(localEngine.select(key), emptyList(), 0)
+            localEngine.clearMarkers()
             Log.i("BiliClean", "SSN interrupted; confirm community before resume")
         }
         stopLocal()
@@ -71,8 +75,20 @@ object CleanRuntime {
         replay.unbind(SystemClock.uptimeMillis())
         localEngine.reset()
         engine.reset()
-        key = ""
+        selection = null
+        clearMarkers()
         epoch++
+    }
+
+    private fun clearMarkers() {
+        marker?.visibility = android.view.View.GONE
+        hideManual()
+        ui.clear()
+    }
+
+    private fun hideManual() {
+        manual?.visibility = android.view.View.GONE
+        manual?.setOnClickListener(null)
     }
 
     private var status = "等待视频信息"
@@ -180,7 +196,7 @@ object CleanRuntime {
             }
             val incoming = CleanMetadata.current(host)
             val transfer = player.get() === value && incoming != null &&
-                key.startsWith("${av2bv(incoming.first)}:${incoming.second}:")
+                selection?.id == (av2bv(incoming.first) to incoming.second)
             detach(transfer)
             player = WeakReference(value)
             activity = WeakReference(host)
@@ -227,7 +243,12 @@ object CleanRuntime {
     }
 
     fun viewerSeek(media: IMediaPlayer, target: Long) {
-        if (media !== player.get() || key.isEmpty() || target < 0) return
+        val host = activity.get() ?: return
+        if (target < 0 || !canAccess(host, media) || !Settings.CleanAirborne()) return
+        // The first seek may precede the first poll, or arrive while paused without
+        // a known duration. Bind the confirmed part before recording the destination.
+        val current = currentSelection(host) ?: run { replay.reset(); return }
+        select(current)
         cachedPosition = target
         replay.userSeek(target, SystemClock.uptimeMillis())
         signal(media, true)
@@ -239,6 +260,47 @@ object CleanRuntime {
         val owner = activity.get() ?: return null
         val (aid, cid) = CleanMetadata.current(owner) ?: return null
         return av2bv(aid) to cid
+    }
+
+    private fun currentSelection(host: Activity): Selection? {
+        val id = identity() ?: return null
+        return Selection(id, AirborneConfig.source(host), Settings.CleanLocalSponsor() &&
+            LocalAnalysisGate.automatic(AirborneConfig.mode(host, "sponsor")))
+    }
+
+    private fun isCurrent(host: Activity, selected: Selection): Boolean =
+        activity.get() === host && selection == selected && Settings.CleanAirborne() &&
+            currentSelection(host) == selected
+
+    private fun select(next: Selection) {
+        if (selection == next) return
+        // Invalidate listeners and work before any early return for a paused player.
+        epoch++
+        stopLocal()
+        awaitingCommunity = false
+        recheck = true
+        gate.interrupted()
+        if (selection?.id != next.id) {
+            cachedDuration = 0L
+            cachedPosition = -1L
+            pendingSeekUntil = 0L
+            replay.bind(next.id.first, next.id.second, SystemClock.uptimeMillis())
+        }
+        analysis.newVideo()
+        selection = next
+        engine.select(next.video)
+        localEngine.select(next.video)
+        engine.clearMarkers()
+        localEngine.clearMarkers()
+        clearMarkers()
+    }
+
+    // An in-player dialog can change settings while the idle timer is asleep.
+    fun configurationChanged() {
+        val host = activity.get() ?: return
+        if (!inForeground(host)) return
+        if (Settings.CleanAirborne()) currentSelection(host)?.let { select(it) }
+        schedule(0)
     }
 
     private val tick: Runnable = object : Runnable {
@@ -255,11 +317,8 @@ object CleanRuntime {
                 val airborne = Settings.CleanAirborne()
                 val gestures = CleanPlayback.enabled()
                 if (!airborne && !gestures) {
-                    if (key.isNotEmpty()) resetSelection()
-                    marker?.visibility = android.view.View.GONE
-                    manual?.visibility = android.view.View.GONE
+                    if (selection != null) resetSelection()
                     CleanPlayback.clear()
-                    ui.clear()
                     return
                 }
                 val playing = media.isPlaying
@@ -270,53 +329,33 @@ object CleanRuntime {
                 CleanPlayback.refresh(host, media, playing)
                 if (!airborne) {
                     replay.reset()
-                    if (key.isNotEmpty()) resetSelection()
-                    marker?.visibility = android.view.View.GONE
-                    manual?.visibility = android.view.View.GONE
-                    ui.clear()
+                    if (selection != null) resetSelection()
                     if (playing) schedule(500)
                     return
                 }
-                val id = identity()
-                if (id == null) {
-                    if (key.isNotEmpty()) { resetSelection(); ui.clear() }
-                    marker?.visibility = android.view.View.GONE
-                    manual?.visibility = android.view.View.GONE
+                val selected = currentSelection(host)
+                if (selected == null) {
+                    if (selection != null) resetSelection()
                     if (playing) schedule(250)
                     return
                 }
-                val source = AirborneConfig.source(host)
-                val localEnabled = Settings.CleanLocalSponsor()
-                val selected = "${id.first}:${id.second}:$source:$localEnabled"
-                val sameVideo = key == selected
-                if (!sameVideo) {
-                    cachedDuration = 0L
-                    cachedPosition = -1L
-                    ui.clear()
-                }
+                select(selected)
                 val duration = if (cachedDuration > 0L) cachedDuration else {
                     if (!playing) return
                     media.duration.also { cachedDuration = it }
                 }
                 if (duration <= 0) { schedule(500); return }
-                if (key != selected || (recheck && playing)) {
+                if (recheck && playing) {
                     stopLocal()
-                    if (key != selected) {
-                        analysis.newVideo()
-                        replay.bind(id.first, id.second, SystemClock.uptimeMillis())
-                    }
                     recheck = false
                     gate.interrupted()
-                    key = selected
                     failedSeek = false
-                    val generation = engine.select(selected)
-                    localEngine.select(selected)
+                    val generation = engine.select(selected.video)
                     val requestEpoch = ++epoch
                     ui.clear()
                     status = "读取片段标记…"
                     awaitingCommunity = true
-                    fetch(id.first, id.second, generation, requestEpoch, duration, source,
-                        localEnabled && LocalAnalysisGate.automatic(AirborneConfig.mode(host, "sponsor")))
+                    fetch(selected, generation, requestEpoch, duration)
                 }
                 val position = if (playing) media.currentPosition.also { cachedPosition = it } else cachedPosition
                 val uptime = SystemClock.uptimeMillis()
@@ -328,7 +367,7 @@ object CleanRuntime {
                     if (analysis.release(now)) interruptLocal()
                     if (!localRunning && analysis.stable(now)) fallback?.invoke()
                 }
-                val local = localEnabled && engine.markers().isEmpty() && localEngine.markers().isNotEmpty()
+                val local = selected.local && engine.markers().isEmpty() && localEngine.markers().isNotEmpty()
                 val active = if (local) localEngine else engine
                 if (advancing) replay.advanced(position, uptime, active.markers())
                 val canSeek = !failedSeek && uptime >= pendingSeekUntil
@@ -354,7 +393,10 @@ object CleanRuntime {
         }
     }
 
-    private fun fetch(bvid: String, cid: Long, generation: Long, requestEpoch: Long, duration: Long, source: String, localEnabled: Boolean) {
+    private fun fetch(selected: Selection, generation: Long, requestEpoch: Long, duration: Long) {
+        val (bvid, cid) = selected.id
+        val source = selected.source
+        val localEnabled = selected.local
         network.execute {
             val reply = try {
                 AirborneSources.query(source, { requestEpoch == epoch }) { host ->
@@ -375,8 +417,10 @@ object CleanRuntime {
                 }
             } else false
             main.post {
+                val host = activity.get() ?: return@post
+                if (requestEpoch != epoch || !isCurrent(host, selected)) return@post
                 val result = reply?.segments.orEmpty()
-                if (requestEpoch == epoch && engine.load(generation, result, duration)) {
+                if (engine.load(generation, result, duration)) {
                     awaitingCommunity = false
                     status = when {
                         reply == null -> "标记读取失败，正常播放不受影响"
@@ -388,15 +432,18 @@ object CleanRuntime {
                     if (gate.idle()) {
                         // A community reply may arrive after pausing. Render from the
                         // current selection without reading the paused player.
-                        val owner = activity.get()
-                        if (owner != null && inForeground(owner) && identity() == (bvid to cid))
-                            runCatching { ui.update(owner, result, duration) }
+                        val paused = player.get()
+                        if (paused != null && canAccess(host, paused)) {
+                            showManual(host, paused, cachedPosition)
+                            runCatching { if (ui.update(host, result, duration)) showMarker(host) }
+                        }
                     }
                     if (confirmed) {
                         fallback = start@{
                             val owner = activity.get() ?: return@start
                             val media = CleanMetadata.media(owner) ?: return@start
-                            if (media.cid != cid || av2bv(media.aid) != bvid || requestEpoch != epoch) return@start
+                            if (requestEpoch != epoch || !isCurrent(owner, selected) ||
+                                media.cid != cid || av2bv(media.aid) != bvid) return@start
                             if (media.audio.isEmpty() || duration !in 6000L..7_200_000L ||
                                 !LocalAnalysisGate.automatic(AirborneConfig.mode(owner, "sponsor")) ||
                                 !analysis.beginAttempt()) {
@@ -406,15 +453,15 @@ object CleanRuntime {
                             }
                             localRunning = true
                             val ticket = ++localEpoch
-                            val localGeneration = localEngine.select(key)
+                            val localGeneration = localEngine.select(selected.video)
                             Log.i("BiliClean", "SSN queued after stable playback")
+                            val current = { requestEpoch == epoch && ticket == localEpoch }
                             LocalSponsor.submit(owner.applicationContext, bvid, cid, duration, media.audio,
-                                { requestEpoch == epoch && ticket == localEpoch },
-                                { analysis.active(SystemClock.elapsedRealtime()) }) { found ->
-                                if (requestEpoch != epoch || ticket != localEpoch) return@submit
+                                current, { current() && analysis.active(SystemClock.elapsedRealtime()) }) { found ->
+                                if (!current()) return@submit
                                 stopLocal()
-                                if (!Settings.CleanAirborne() || !Settings.CleanLocalSponsor() ||
-                                    identity() != (bvid to cid)) return@submit
+                                val activeHost = activity.get() ?: return@submit
+                                if (!isCurrent(activeHost, selected)) return@submit
                                 if (found != null && engine.markers().isEmpty()) {
                                     // Only cancelled attempts consume the bounded restart budget.
                                     analysis.newVideo()
@@ -517,14 +564,16 @@ object CleanRuntime {
     private fun seek(host: Activity, media: IMediaPlayer, segment: SkipEngine.Segment, automatic: Boolean,
                      background: Boolean = false) {
         try {
-            if (!canAccess(host, media) || (automatic && !media.isPlaying)) return
+            val selected = selection ?: return
+            if (!canAccess(host, media) || !isCurrent(host, selected) || (automatic && !media.isPlaying)) return
             val from = media.currentPosition
             if (automatic && from !in segment.start until segment.end) return
             val target = if (segment.action == "poi") segment.start else segment.end
             media.seekTo(target)
+            CleanPlayback.clearGestureSeek()
             if (background) localEngine.acknowledge(segment) else engine.acknowledge(segment)
             pendingSeekUntil = android.os.SystemClock.uptimeMillis() + 1500
-            Log.i("BiliClean", "seek-request video=$key from=$from to=$target category=${segment.category} automatic=$automatic uuid=${segment.id}")
+            Log.i("BiliClean", "seek-request video=${selected.video} from=$from to=$target category=${segment.category} automatic=$automatic uuid=${segment.id}")
             if (!background && Settings.CleanNotice()) Toast.makeText(host,
                 "空降助手：${if (segment.action == "poi") "跳至" else "跳过"}${AirborneConfig.title(segment.category)} ${time(target)}", Toast.LENGTH_SHORT).show()
         } catch (e: Exception) {
@@ -536,7 +585,7 @@ object CleanRuntime {
 
     private fun showManual(host: Activity, media: IMediaPlayer, position: Long) {
         val current = engine.manualAt(position) { AirborneConfig.mode(host, it.category) }
-        if (current == null) { manual?.visibility = android.view.View.GONE; return }
+        if (current == null) { hideManual(); return }
         val root = host.findViewById<ViewGroup>(android.R.id.content) ?: return
         if (manual?.parent !== root) {
             (manual?.parent as? ViewGroup)?.removeView(manual)
@@ -552,13 +601,13 @@ object CleanRuntime {
                 })
             }
         }
-        val selectedKey = key
+        val selectedEpoch = epoch
         manual?.apply {
             visibility = android.view.View.VISIBLE
             bringToFront()
             text = "跳过${AirborneConfig.title(current.category)} → ${time(current.end)}"
             setOnClickListener {
-                if (key == selectedKey && canAccess(host, media) && Settings.CleanAirborne() &&
+                if (epoch == selectedEpoch && canAccess(host, media) && Settings.CleanAirborne() &&
                     AirborneConfig.mode(host, current.category) == SkipEngine.Mode.MANUAL &&
                     runCatching { media.currentPosition in current.start until current.end }.getOrDefault(false)) seek(host, media, current, false)
             }
@@ -566,7 +615,8 @@ object CleanRuntime {
     }
 
     private fun showDetails(host: Activity) {
-        val selectedKey = key
+        val selected = selection ?: return
+        if (!isCurrent(host, selected)) return
         val selectedEpoch = epoch
         val marks = engine.markers().filter { AirborneConfig.mode(host, it.category) != SkipEngine.Mode.DISABLED }
         val labels = marks.map {
@@ -587,7 +637,7 @@ object CleanRuntime {
             AlertDialog.Builder(host).setTitle(AirborneConfig.title(s.category))
                 .setMessage("${time(s.start)}–${time(s.end)}")
                 .setPositiveButton(if (s.action == "poi") "跳至此处" else "跳过此片段") { _, _ ->
-                    if (epoch == selectedEpoch && key == selectedKey && Settings.CleanAirborne()) player.get()?.let { seek(host, it, s, false) }
+                    if (epoch == selectedEpoch && isCurrent(host, selected)) player.get()?.let { seek(host, it, s, false) }
                 }.setNegativeButton("取消", null).show()
         }
         dialog.show()

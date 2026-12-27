@@ -15,9 +15,15 @@ public final class SkipEngineTest {
         check(e.at(3000, true, true) == null);
         e.acknowledge(ad);
         check(e.at(1500, true, true) == null); // deliberate rewind is allowed
+        e.clearMarkers();
+        check(e.markers().isEmpty() && !e.load(a, Arrays.asList(ad), 10000));
+        long refreshed = e.select("BV1:test:1");
+        check(e.load(refreshed, Arrays.asList(new SkipEngine.Segment("ad", 1000, 3000)), 10000));
+        check(e.at(1500, true, true) == null); // same UUID after changing mirrors
         long b = e.select("BV1:test:2");
         check(b != a && !e.load(a, Arrays.asList(ad), 10000)); // stale network reply
         check(e.markers().isEmpty());
+        check(e.load(b, Arrays.asList(ad), 10000) && e.at(1500, true, true) == ad);
         check(e.load(b, Arrays.asList(ad), 2000) && e.markers().isEmpty());
         e.reset();
         check(!e.load(b, Arrays.asList(ad), 10000));

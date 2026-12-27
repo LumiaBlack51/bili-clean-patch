@@ -9,7 +9,9 @@ final class PlaybackPressure {
     private static final int RANGE = 1024, RESERVE = 32;
     static final int LIMIT = RANGE - 64;
     private static final int SEVERE = RANGE - RESERVE, CRITICAL = RANGE - 16;
-    private volatile long nextCheck;
+    private volatile long nextPausedProbe;
+    private volatile long nextCleanup;
+    private boolean retryingRead;
 
     private volatile long limitedUntil;
     private volatile long stopUntil;
@@ -22,10 +24,18 @@ final class PlaybackPressure {
         return now < limitedUntil ? 1 : 2;
     }
 
-    // Only a completed probe earns the full interval. A swipe during the confirmation
-    // read should leave the next player's callbacks eligible after a short backoff.
-    long nextProbeAt(long started, boolean cancelled) {
-        if (cancelled) return started + 1000;
+    enum Probe { COMPLETE, CANCELLED, UNAVAILABLE, DENIED }
+
+    // Called only by the single active probe worker. Retry an occasional failed read
+    // promptly, but don't poll restricted procfs at 1 Hz until the next successful read.
+    long nextProbeAt(long started, Probe result) {
+        if (result == Probe.CANCELLED) return started + 1000;
+        if (result != Probe.COMPLETE) {
+            boolean quickRetry = result == Probe.UNAVAILABLE && !retryingRead;
+            retryingRead = true;
+            return started + (quickRetry ? 1000 : 8000);
+        }
+        retryingRead = false;
         return started + (started < limitedUntil ? 6000 : 8000);
     }
 
@@ -55,24 +65,28 @@ final class PlaybackPressure {
     synchronized boolean playing(long now, int first, int second, BooleanSupplier current, Runnable collect) {
         if (!current.getAsBoolean()) return false;
         int low = Math.min(first, second);
+        long previous = lastSevere;
+        boolean sustained = previous >= 0 && now - previous >= 5000 && now - previous <= 20000;
+        boolean cleanup = (low > CRITICAL || (low > SEVERE && sustained)) &&
+                now >= nextCleanup && now >= nextActiveCleanup;
+        // Commit the window and pressure history together, even during a cleanup
+        // cooldown, but only after the final validity check.
+        if (low < 0 || !current.getAsBoolean()) return false;
         if (low > LIMIT) limitedUntil = now + 30000;
         if (low <= SEVERE) {
             lastSevere = -1;
             return false;
         }
         stopUntil = now + 12000;
-        long previous = lastSevere;
-        boolean sustained = previous >= 0 && now - previous >= 5000 && now - previous <= 20000;
         if (previous < 0 || now - previous >= 5000) lastSevere = now;
-        if (low <= CRITICAL && !sustained) return false;
-        if (!ready(now) || now < nextActiveCleanup || !current.getAsBoolean()) return false;
-        nextCheck = now + 60000;
+        if (!cleanup) return false;
+        nextCleanup = now + 60000;
         nextActiveCleanup = now + 120000;
         collect.run();
         return true;
     }
 
-    boolean ready(long now) { return now >= nextCheck; }
+    boolean ready(long now) { return now >= nextPausedProbe && now >= nextCleanup; }
 
     boolean check(long now, BooleanSupplier current) {
         return check(now, current, new File("/proc/self/fd")::list, Runtime.getRuntime()::gc);
@@ -81,12 +95,12 @@ final class PlaybackPressure {
     // Worker only. Never acquire this monitor from the UI or call back into the player here.
     synchronized boolean check(long now, BooleanSupplier current, Supplier<String[]> read, Runnable collect) {
         if (!ready(now) || !current.getAsBoolean()) return false;
-        nextCheck = now + 5000;
+        nextPausedProbe = now + 5000;
         try {
             if (!crowded(read.get())) return false;
             Thread.sleep(300);
             if (!current.getAsBoolean() || !crowded(read.get()) || !current.getAsBoolean()) return false;
-            nextCheck = now + 60000;
+            nextCleanup = now + 60000;
             collect.run();
             return true;
         } catch (InterruptedException interrupted) {

@@ -49,6 +49,7 @@ class ScoringTest(unittest.TestCase):
         rows = samples()
         for row in rows[:-1]:
             row["state"] = "PLAYING"
+        rows[-1]["time"] = "00:00:01.000"
         self.assertEqual(pause.verdict(rows, 5), "played")
         rows[-1]["ms"] = "2222"
         self.assertEqual(pause.verdict(rows, 5), "incomplete")
@@ -67,9 +68,29 @@ class ScoringTest(unittest.TestCase):
         rows = samples()
         for row in rows[:-1]:
             row["state"] = "PLAYING"
-        rows.append(dict(rows[-1], phase="hold", time="00:00:07.000"))
+        rows[-1]["time"] = "00:00:01.000"
+        rows.append(dict(rows[-1], phase="hold", time="00:00:03.000"))
         self.assertEqual(pause.verdict(rows, 5, 2), "played")
         rows[-1]["time"] = "00:00:09.000"
         self.assertEqual(pause.verdict(rows, 5, 4), "sampling_gap")
         rows[-1]["stack"] = "1"
         self.assertEqual(pause.verdict(rows, 5, 4), "stack_check")
+
+    def test_gaps_between_phases(self):
+        for playing, gap_at in [(True, -1), (False, -2), (False, -1)]:
+            rows = samples()
+            if playing:
+                rows[-1]["time"] = "00:00:01.000"
+                for row in rows[:-1]:
+                    row["state"] = "PLAYING"
+            start = len(rows) + gap_at
+            end = datetime.strptime(rows[-1]["time"], "%H:%M:%S.%f")
+            for seconds in (2, 4):
+                stamp = (end + timedelta(seconds=seconds)).strftime("%H:%M:%S.%f")
+                rows.append(dict(rows[-1], phase="hold", time=stamp))
+            self.assertEqual(pause.verdict(rows, 4, 4), "played" if playing else "resumed")
+            for row in rows[start:]:
+                t = datetime.strptime(row["time"], "%H:%M:%S.%f")
+                row["time"] = (t + timedelta(seconds=120)).strftime("%H:%M:%S.%f")
+            with self.subTest(playing=playing, gap_at=gap_at):
+                self.assertEqual(pause.verdict(rows, 4, 4), "sampling_gap")

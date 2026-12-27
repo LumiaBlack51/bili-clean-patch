@@ -23,11 +23,13 @@ import android.widget.ImageButton
 import android.widget.TextView
 import android.widget.Toast
 import androidx.annotation.Keep
+import app.revanced.bilibili.clean.PlaybackPressure.Probe
 import app.revanced.bilibili.patches.main.ApplicationDelegate
 import app.revanced.bilibili.utils.Utils
 import tv.danmaku.ijk.media.player.IMediaPlayer
 import java.lang.ref.WeakReference
 import java.util.WeakHashMap
+import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.flow.MutableStateFlow
 
 /** Adapter for the pinned 9.22.0 host. No touch overlay covers the progress/volume gestures. */
@@ -44,11 +46,22 @@ object CleanPlayback {
     private var transferredIdentity: Pair<Long, Long>? = null
     private var controls: LinearLayout? = null
     private val seekFeedback = CleanSeekFeedback()
-    private var armed = false
-    private var armedIdentity: Pair<Long, Long>? = null
-    private var armedCore = WeakReference<Any>(null)
-    private var armedMedia = WeakReference<IMediaPlayer>(null)
-    private var armedOwner = WeakReference<Activity>(null)
+    private class EndTimer(host: Activity, source: Any, player: IMediaPlayer, val closing: Boolean = false) {
+        val owner = WeakReference(host)
+        val core = WeakReference(source)
+        val media = WeakReference(player)
+        private val request = CleanMetadata.session(host)
+        private val identity = CleanMetadata.current(host)
+
+        fun matches(host: Activity, source: Any, player: IMediaPlayer): Boolean {
+            if (identity != null) return identity == CleanMetadata.current(host)
+            // Without a confirmed episode, never follow a player across requests or pages.
+            return host === owner.get() && source === core.get() && player === media.get() &&
+                request === CleanMetadata.session(host)
+        }
+    }
+    private val timer = AtomicReference<EndTimer?>()
+    private val armed get() = timer.get()?.closing == false
     fun prefs() = Utils.getContext().getSharedPreferences("biliclean_playback", Context.MODE_PRIVATE)
     private const val STORY_DETAILS_FULLSCREEN = "story_details_fullscreen"
     @JvmStatic fun storyDetailsFullscreen() = prefs().getBoolean(STORY_DETAILS_FULLSCREEN, true)
@@ -58,7 +71,7 @@ object CleanPlayback {
     @JvmStatic fun enabled() = prefs().getBoolean("youtube_gestures", false)
     @JvmStatic fun setEnabled(value: Boolean) {
         prefs().edit().putBoolean("youtube_gestures", value).apply()
-        if (!value) seekFeedback.clear()
+        if (!value) clearGestureSeek()
     }
     internal fun field(obj: Any, name: String): Any? = obj.javaClass.getDeclaredField(name).apply { isAccessible = true }.get(obj)
     internal fun invoke(obj: Any, name: String, vararg args: Any?): Any? {
@@ -73,13 +86,16 @@ object CleanPlayback {
         } }
             .onFailure { Log.w("BiliClean", "Playback container unavailable", it) }
     }
+    private fun panelView(box: Any): View? = runCatching {
+        val render = invoke(box, "getRenderContainerService") ?: return null
+        val panel = invoke(render, "getPanelContainer") ?: return null
+        invoke(panel, "getView") as? View
+    }.getOrNull()
+    @JvmStatic fun boundPanel(host: Activity): View? = if (owner.get() === host)
+        container()?.let(::panelView)?.takeIf { it.rootView === host.window.decorView } else null
     private fun attachedHost(box: Any): Activity? {
         val top = ApplicationDelegate.getTopActivity() ?: return null
-        val view = runCatching {
-            val render = invoke(box, "getRenderContainerService") ?: return null
-            val panel = invoke(render, "getPanelContainer") ?: return null
-            invoke(panel, "getView") as? View
-        }.getOrNull() ?: return null
+        val view = panelView(box) ?: return null
         return top.takeIf { view.isAttachedToWindow && view.rootView === top.window.decorView }
     }
     /** Story -> details can transfer a prepared player without repeating onPrepared. */
@@ -116,16 +132,9 @@ object CleanPlayback {
             transferredIdentity = CleanMetadata.current(host)
             Log.i("BiliClean", "timeline transferred to portrait")
         }
-        if (armed) {
-            val nextIdentity = CleanMetadata.current(host)
-            if (armedCore.get() === activeCore && armedMedia.get() === player &&
-                (armedIdentity == null || nextIdentity == null || armedIdentity == nextIdentity)) {
-                // The same prepared player can move between details Activities.
-                armedOwner = WeakReference(host)
-                if (nextIdentity != null) armedIdentity = nextIdentity
-            } else cancelEndTimer()
-        }
+        rebindTimer(host, activeCore, player)
         cancelPressureCheck()
+        clearGestureSeek()
         containers[activeCore] = WeakReference(box)
         core = WeakReference(activeCore); media = WeakReference(player); owner = WeakReference(host)
         CleanRuntime.onPrepared(player)
@@ -151,6 +160,9 @@ object CleanPlayback {
                     if (previousDetail.get() === top && transferred != null && media.get() === transferred &&
                         transferredIdentity != null && CleanMetadata.current(top) == transferredIdentity) {
                         if (owner.get() !== top && (owner.get() == null || owner.get()?.javaClass?.name == PORTRAIT)) {
+                            cancelPressureCheck()
+                            clearGestureSeek()
+                            core.get()?.let { rebindTimer(top, it, transferred) }
                             owner = WeakReference(top)
                             CleanRuntime.onPrepared(transferred)
                             Log.i("BiliClean", "timeline returned to details")
@@ -170,20 +182,14 @@ object CleanPlayback {
         runCatching {
             val activeCore = field(callback, "a") ?: return
             field(activeCore, "a")?.let { containers[activeCore] = WeakReference(it) }
+            // Even an identical player and core can be preparing a new episode. Invalidate
+            // the old worker before publishing the binding, not in the posted runtime callback.
+            cancelPressureCheck()
+            clearGestureSeek()
+            val host = ApplicationDelegate.getTopActivity()
+            rebindTimer(host, activeCore, player)
             core = WeakReference(activeCore); media = WeakReference(player)
-            owner = WeakReference(ApplicationDelegate.getTopActivity())
-            // A timer belongs to the selected video, never a subsequently selected episode.
-            val activity = owner.get()
-            if (armed) {
-                val nextIdentity = activity?.let(CleanMetadata::current)
-                if (armedCore.get() === activeCore && armedMedia.get() === player &&
-                    (armedIdentity == null || nextIdentity == null || armedIdentity == nextIdentity)) {
-                    if (activity != null) armedOwner = WeakReference(activity)
-                } else if (armedIdentity != null && nextIdentity == armedIdentity) {
-                    armedCore = WeakReference(activeCore); armedMedia = WeakReference(player)
-                    if (activity != null) armedOwner = WeakReference(activity)
-                } else cancelEndTimer()
-            }
+            owner = WeakReference(host)
         }.onFailure { Log.w("BiliClean", "Playback binding failed", it) }
     }
     fun owns(host: Activity, player: IMediaPlayer) = owner.get() === host && media.get() === player
@@ -207,25 +213,55 @@ object CleanPlayback {
         "bbplayer_fullscreen_seekbar", "player_widget_progressbar", "ctrl_seekbar")
 
     // The host recycles Story pages. Cache resource names only, never the views.
-    private fun surface(root: View, requireSeekBar: Boolean): View? {
-        var panel: View? = null
-        var expanded = !requireSeekBar
-        fun visit(view: View) {
-            if (view.visibility != View.VISIBLE || view.alpha <= .05f) return
-            val id = view.id
-            if (id != View.NO_ID) {
-                val name = names[id] ?: runCatching { view.resources.getResourceEntryName(id) }
-                    .getOrDefault("").also { names.put(id, it) }
-                if (name == "control_container" && panel == null && screenBounds(view) != null) panel = view
-                if (!expanded && name in seekIds && visible(view) && screenBounds(view) != null) expanded = true
-            }
-            if (view is ViewGroup) for (i in 0 until view.childCount) {
-                if (panel != null && expanded) break
-                visit(view.getChildAt(i))
-            }
+    private fun viewName(view: View): String {
+        val id = view.id
+        if (id == View.NO_ID) return ""
+        return names[id] ?: runCatching { view.resources.getResourceEntryName(id) }
+            .getOrDefault("").also { names.put(id, it) }
+    }
+    private fun controlPanel(host: Activity): View? {
+        var bound = boundPanel(host)
+        while (bound != null) {
+            if (viewName(bound) == "control_container") return bound
+            bound = bound.parent as? View
         }
-        visit(root)
-        return panel.takeIf { expanded }
+        return null
+    }
+    private fun surface(host: Activity, root: View, event: MotionEvent? = null): View? {
+        fun hit(panel: View): Boolean {
+            val bounds = screenBounds(panel) ?: return false
+            return event == null || (event.rawX >= bounds.left && event.rawX < bounds.right &&
+                event.rawY >= bounds.top && event.rawY < bounds.bottom)
+        }
+        // A bound panel wins even if a previous Story page still overlaps it.
+        if (event != null) {
+            controlPanel(host)?.let { return it.takeIf { panel -> visible(panel) && hit(panel) } }
+        }
+        var fallback: View? = null
+        fun visit(view: View, panel: View?): View? {
+            if (view.visibility != View.VISIBLE || view.alpha <= .05f) return null
+            var current = panel
+            val name = viewName(view)
+            if (name == "control_container") {
+                if (!hit(view)) return null
+                current = view
+                if (event != null && fallback == null) fallback = view
+            } else if (current != null && name in seekIds && visible(view) && screenBounds(view) != null) {
+                return current
+            }
+            if (view is ViewGroup) for (i in view.childCount - 1 downTo 0) {
+                visit(view.getChildAt(i), current)?.let { return it }
+            }
+            return null
+        }
+        // Double taps also work with collapsed controls. The button row requires
+        // a visible seek bar in that panel's own subtree.
+        val found = visit(root, null) ?: return fallback
+        if (event == null) {
+            val bound = controlPanel(host)
+            if (bound != null && bound !== found) return if (visible(bound)) visit(bound, null) else null
+        }
+        return found
     }
     private fun visible(view: View?): Boolean {
         var current = view ?: return false
@@ -233,9 +269,12 @@ object CleanPlayback {
         while (true) { if (current.alpha <= .05f) return false; current = current.parent as? View ?: return true }
     }
     private fun screenBounds(view: View): Rect? {
-        if (!view.getGlobalVisibleRect(Rect())) return null
-        val point = IntArray(2); view.getLocationOnScreen(point)
-        return Rect(point[0], point[1], point[0] + view.width, point[1] + view.height)
+        val bounds = Rect()
+        if (!view.getGlobalVisibleRect(bounds) || bounds.isEmpty) return null
+        val point = IntArray(2)
+        view.rootView.getLocationOnScreen(point)
+        bounds.offset(point[0], point[1])
+        return bounds
     }
     @Keep @JvmStatic fun hostSeek(source: Any, target: Int) {
         if (Looper.myLooper() != Looper.getMainLooper()) {
@@ -244,27 +283,69 @@ object CleanPlayback {
         }
         if (core.get() === source) {
             cancelPressureCheck()
+            clearGestureSeek()
             media.get()?.let { CleanRuntime.viewerSeek(it, target.toLong()) }
         }
+    }
+
+    private class GestureSeek(host: Activity, player: IMediaPlayer, val reported: Long, val target: Long,
+            val duration: Long, val time: Long, previous: GestureSeek?) {
+        // Earlier acknowledgements can arrive after a reversal (120 -> 130 -> 120).
+        val low: Long = minOf(reported, target, previous?.low ?: reported)
+        val high: Long = maxOf(reported, target, previous?.high ?: reported)
+        val media = WeakReference(player)
+        val identity = CleanMetadata.current(host)
+        val request = WeakReference(CleanMetadata.session(host))
+    }
+    private var pendingGesture: GestureSeek? = null
+
+    fun clearGestureSeek() {
+        pendingGesture = null
+        seekFeedback.clear()
+    }
+
+    private fun gesturePosition(host: Activity, player: IMediaPlayer, duration: Long, now: Long, position: Long): Long {
+        val pending = pendingGesture ?: return position
+        if (pending.media.get() !== player || pending.duration != duration ||
+            pending.identity != CleanMetadata.current(host) ||
+            (pending.identity == null && pending.request.get() !== CleanMetadata.session(host)) ||
+            now - pending.time > CleanSeekFeedback.STEP_WINDOW) {
+            clearGestureSeek()
+            return position
+        }
+        // The host may still report the pre-seek clock, or an earlier seek in a burst.
+        // Once the clock reaches the target, use the real position again.
+        if (position != pending.reported && kotlin.math.abs(position - pending.target) < 1000) {
+            pendingGesture = null
+            return position
+        }
+        if (position in pending.low..pending.high + 2000)
+            return pending.target
+        clearGestureSeek()
+        return position
     }
 
     @JvmStatic fun doubleTap(event: MotionEvent): Boolean {
         if (!enabled()) return false
         val host = activeOwner() ?: return false
         if (!CleanRuntime.canAccess(host, media.get())) return false
-        val surface = surface(host.window.decorView, false) ?: return false
+        val surface = surface(host, host.window.decorView, event) ?: return false
         val bounds = screenBounds(surface) ?: return false
         // Raw coordinates remain correct in portrait, landscape and inset video layouts.
-        if (!bounds.contains(event.rawX.toInt(), event.rawY.toInt())) return false
         val fraction = (event.rawX - bounds.left) / bounds.width()
         val delta = when { fraction < .4f -> -10_000L; fraction > .6f -> 10_000L; else -> 0L }
         if (delta != 0L) runCatching {
             media.get()?.let { player ->
-                if (player.duration > 0) {
-                    val position = player.currentPosition
-                    val target = (position + delta).coerceIn(0, (player.duration - 1).coerceAtLeast(0))
+                val duration = player.duration
+                if (duration > 0) {
+                    val now = SystemClock.uptimeMillis()
+                    val reported = player.currentPosition
+                    val position = gesturePosition(host, player, duration, now, reported)
+                    val target = (position + delta).coerceIn(0, duration - 1)
                     if (target != position) {
                         player.seekTo(target)
+                        cancelPressureCheck()
+                        pendingGesture = GestureSeek(host, player, reported, target, duration, now, pendingGesture)
                         CleanRuntime.viewerSeek(player, target)
                         // One short tick per accepted seek, honoring system/view haptic settings.
                         // Missing hardware or a haptic failure must not affect playback.
@@ -275,9 +356,9 @@ object CleanPlayback {
                         runCatching { seekFeedback.show(surface, player, delta) }
                             .onFailure { Log.w("BiliClean", "Gesture animation unavailable", it) }
                     }
-                }
+                } else clearGestureSeek()
             }
-        }.onFailure { Log.w("BiliClean", "Gesture seek failed", it) }
+        }.onFailure { clearGestureSeek(); Log.w("BiliClean", "Gesture seek failed", it) }
         return true // The middle region also consumes double-tap: never pause in this mode.
     }
     fun refresh(host: Activity, player: IMediaPlayer, playing: Boolean) {
@@ -285,7 +366,7 @@ object CleanPlayback {
             controls?.visibility = View.GONE; return
         }
         val root = host.findViewById<ViewGroup>(android.R.id.content) ?: return
-        val surface = surface(root, true) ?: run { controls?.visibility = View.GONE; return }
+        val surface = surface(host, root) ?: run { controls?.visibility = View.GONE; return }
         var row = controls
         if (row == null || row.parent !== root) {
             clearControls()
@@ -322,17 +403,35 @@ object CleanPlayback {
         }
     }
     private fun clearControls() { (controls?.parent as? ViewGroup)?.removeView(controls); controls = null }
-    fun clear() { clearControls(); seekFeedback.clear() }
-    @JvmStatic fun cancelEndTimer() { armed = false; armedIdentity = null; armedCore.clear(); armedMedia.clear(); armedOwner.clear() }
+    fun clear() { clearControls(); clearGestureSeek() }
+    private fun rebindTimer(host: Activity?, source: Any, player: IMediaPlayer) {
+        val old = timer.get() ?: return
+        // Latch late metadata on prepare. Even identical objects can now represent another
+        // episode, so a posted completion must never cross this binding boundary.
+        val next = if (!old.closing && host != null && old.matches(host, source, player))
+            EndTimer(host, source, player) else null
+        timer.compareAndSet(old, next)
+    }
+    @JvmStatic fun cancelEndTimer() = timer.set(null)
     @JvmStatic fun isEndTimerArmed() = armed
-    @JvmStatic fun armEndTimer(): Boolean {
+    @JvmStatic fun armEndTimer() = armEndTimer {}
+    private fun armEndTimer(cancelMinutes: () -> Unit): Boolean {
         val host = activeOwner() ?: return false
         val player = media.get() ?: return false
-        if (!CleanRuntime.canAccess(host, player) || runCatching { player.duration }.getOrDefault(0L) <= 0 || core.get() == null) return false
-        armedCore = WeakReference(core.get()); armedMedia = WeakReference(player); armedOwner = WeakReference(host)
-        armedIdentity = CleanMetadata.current(host); armed = true
+        val source = core.get() ?: return false
+        if (!CleanRuntime.canAccess(host, player) || runCatching { player.duration }.getOrDefault(0L) <= 0) return false
+        val selection = EndTimer(host, source, player)
+        // The native zero-minute callback itself calls cancelEndTimer().
+        cancelMinutes()
+        timer.set(selection)
         Toast.makeText(host, "将在当前视频播放结束后关闭播放页", Toast.LENGTH_LONG).show()
         return true
+    }
+    private fun selectEndTimer(context: Context, cancelMinutes: () -> Unit): Boolean {
+        val selected = runCatching { armEndTimer(cancelMinutes) }
+            .onFailure { Log.w("BiliClean", "Timer switch failed", it) }.getOrDefault(false)
+        if (!selected) Toast.makeText(context, "播放器尚未准备好，请稍后重试", Toast.LENGTH_SHORT).show()
+        return selected
     }
     private val pressure = PlaybackPressure()
     @Volatile private var generation = 0L
@@ -364,15 +463,17 @@ object CleanPlayback {
         val token = generation
         try {
             Thread({
+                var result = Probe.UNAVAILABLE
                 try {
                     android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND)
-                    probePlaying(token)
+                    result = probePlaying(token, java.io.File("/proc/self/fd"))
                 } catch (_: InterruptedException) {
                     Thread.currentThread().interrupt()
+                    result = Probe.CANCELLED
                 } catch (_: SecurityException) {
-                    // Restricted procfs. Keep the existing player state.
+                    result = Probe.DENIED
                 } finally {
-                    nextActiveProbe = pressure.nextProbeAt(now, generation != token)
+                    nextActiveProbe = pressure.nextProbeAt(now, if (generation != token) Probe.CANCELLED else result)
                     probing.set(false)
                 }
             }, "StoryPressure").start()
@@ -381,30 +482,30 @@ object CleanPlayback {
         }
     }
 
-    private fun probePlaying(token: Long) {
-        if (generation != token) return
-        val directory = java.io.File("/proc/self/fd")
-        val names = directory.list() ?: return
+    private fun probePlaying(token: Long, directory: java.io.File): Probe {
+        if (generation != token) return Probe.CANCELLED
+        val names = directory.list() ?: return Probe.UNAVAILABLE
         val first = PlaybackPressure.lowCount(names)
-        if (first < 0) return
+        if (first < 0) return Probe.UNAVAILABLE
         val second = if (first > PlaybackPressure.LIMIT) {
             Thread.sleep(500)
-            if (generation != token) return
+            if (generation != token) return Probe.CANCELLED
             PlaybackPressure.lowCount(directory.list())
         } else first
-        if (second < 0 || generation != token) return
+        if (generation != token) return Probe.CANCELLED
+        if (second < 0) return Probe.UNAVAILABLE
         val now = SystemClock.elapsedRealtime()
         val cleaned = pressure.playing(now, first, second, { generation == token }) {
             Runtime.getRuntime().gc()
         }
-        if (generation != token) return
+        if (generation != token) return Probe.CANCELLED
         // Diagnostics are aggregate counts only. Never persist paths or handles.
         var textures = -1
         if (now >= nextGraphicsSample && !cleaned) {
             nextGraphicsSample = now + 60000
             textures = 0
             for (name in names) {
-                if (generation != token) return
+                if (generation != token) return Probe.CANCELLED
                 try {
                     if (android.system.Os.readlink("/proc/self/fd/$name").startsWith("/dmabuf:SurfaceTexture-")) textures++
                 } catch (e: android.system.ErrnoException) {
@@ -414,6 +515,7 @@ object CleanPlayback {
         }
         val after = if (cleaned) PlaybackPressure.lowCount(directory.list()) else -1
         Log.i("BiliClean", "story pressure count=${names.size} low=$first confirm=$second textures=$textures window=${pressure.preloadWindow(now)} gc=$cleaned after=$after")
+        return Probe.COMPLETE
     }
 
     private fun checkPaused() {
@@ -455,16 +557,23 @@ object CleanPlayback {
             if (state == 5 || state == 101) checkPaused()
         }
         if (Looper.myLooper() == Looper.getMainLooper()) notifyState() else main.post { notifyState() }
-        if (state != 6 || !armed || source !== armedCore.get()) return false
-        val host = armedOwner.get() ?: return false
-        val currentIdentity = CleanMetadata.current(host)
-        if (armedIdentity != null && currentIdentity != null && currentIdentity != armedIdentity) { cancelEndTimer(); return false }
-        val player = armedMedia.get(); cancelEndTimer()
+        if (state != 6) return false
+        val selected = timer.get() ?: return false
+        if (selected.closing || source !== selected.core.get()) return false
+        val host = selected.owner.get()
+        val player = selected.media.get()
+        if (host == null || player == null || !selected.matches(host, source, player)) {
+            timer.compareAndSet(selected, null)
+            return false
+        }
+        val closing = EndTimer(host, source, player, closing = true)
+        if (!timer.compareAndSet(selected, closing)) return false
         // Consume completion before native next-video observers run. Closing the whole
         // Bilibili task also prevents an older details Activity from resuming playback.
         main.post {
-            if (player == null || media.get() !== player || core.get() !== source ||
-                owner.get() !== host || host.isDestroyed || host.isFinishing) return@post
+            if (!timer.compareAndSet(closing, null) || media.get() !== player || core.get() !== source ||
+                owner.get() !== host || host.isDestroyed || host.isFinishing ||
+                !closing.matches(host, source, player)) return@post
             runCatching { host.finishAffinity() }
                 .onFailure { Log.w("BiliClean", "Timer task close failed", it); host.finish() }
         }
@@ -498,9 +607,7 @@ object CleanPlayback {
         if (item.javaClass.name != "com.bilibili.app.comm.timing.ui.TimingReminderSelectDialog\$b") return false
         if (field(item, "a") != -2L) { cancelEndTimer(); return false }
         val dialog = field(listener, "b") as Dialog
-        field(dialog, "k")?.let { invoke(it, "l", 0L, false) }
-        if (armEndTimer()) dialog.dismiss()
-        else Toast.makeText(dialog.context, "播放器尚未准备好，请稍后重试", Toast.LENGTH_SHORT).show()
+        if (selectEndTimer(dialog.context) { invoke(field(dialog, "k")!!, "l", 0L, false) }) dialog.dismiss()
         true
     }.getOrElse { Log.w("BiliClean", "Global timer selection failed", it); false }
     @JvmStatic fun timerClick(listener: Any): Boolean = runCatching {
@@ -509,10 +616,10 @@ object CleanPlayback {
         val adapter = field(listener, "b")!!
         val callback = field(adapter, "b")!!
         val dialog = field(callback, "d") as Dialog
-        val client = field(dialog, "f")!!
-        invoke(client, "getService")?.let { invoke(it, "startShutOffTiming", 0L, false) }
-        if (armEndTimer()) dialog.dismiss()
-        else Toast.makeText(dialog.context, "播放器尚未准备好，请稍后重试", Toast.LENGTH_SHORT).show()
+        if (selectEndTimer(dialog.context) {
+            val service = invoke(field(dialog, "f")!!, "getService")!!
+            invoke(service, "startShutOffTiming", 0L, false)
+        }) dialog.dismiss()
         true
     }.getOrElse { Log.w("BiliClean", "Timer selection failed", it); false }
     @JvmStatic fun timerOpened(dialog: Any) {
@@ -529,8 +636,10 @@ object CleanPlayback {
             text = "播放到当前视频结束"; textSize = 16f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
             minHeight = (52 * resources.displayMetrics.density).toInt()
             setOnClickListener { runCatching {
-                field(widget, "b")?.let { invoke(it, "getService") }?.let { invoke(it, "startShutOffTiming", 0L, false) }
-                if (armEndTimer()) {
+                if (selectEndTimer(original.context) {
+                    val service = invoke(field(widget, "b")!!, "getService")!!
+                    invoke(service, "startShutOffTiming", 0L, false)
+                }) {
                     val c = field(widget, "a")!!
                     invoke(c, "getFunctionWidgetService")?.let { invoke(it, "hideWidget", invoke(widget, "getToken")) }
                 }

@@ -2,6 +2,7 @@ package app.revanced.bilibili.clean;
 
 import java.util.Arrays;
 import java.util.concurrent.atomic.AtomicInteger;
+import app.revanced.bilibili.clean.PlaybackPressure.Probe;
 
 public final class PlaybackPressureTest {
     private static String[] range(int start, int count) {
@@ -50,13 +51,18 @@ public final class PlaybackPressureTest {
         PlaybackPressure gate = new PlaybackPressure();
         AtomicInteger calls = new AtomicInteger();
         Runnable gc = calls::incrementAndGet;
-        check(gate.nextProbeAt(0, false) == 8000, "normal interval");
-        check(gate.nextProbeAt(0, true) == 1000, "cancelled confirmation can retry on next player");
+        check(gate.nextProbeAt(0, Probe.COMPLETE) == 8000, "normal interval");
+        check(gate.nextProbeAt(0, Probe.CANCELLED) == 1000, "cancelled confirmation can retry on next player");
+        check(gate.nextProbeAt(0, Probe.UNAVAILABLE) == 1000, "transient procfs failure");
+        check(gate.nextProbeAt(1000, Probe.UNAVAILABLE) == 9000, "persistent read failure");
+        check(gate.nextProbeAt(9000, Probe.COMPLETE) == 17000, "normal interval after recovery");
+        check(gate.nextProbeAt(17000, Probe.UNAVAILABLE) == 18000, "retry budget restored");
+        check(new PlaybackPressure().nextProbeAt(0, Probe.DENIED) == 8000, "restricted procfs");
         check(!gate.playing(0, 1024, 1024, () -> false, gc) && gate.preloadWindow(0) == 2,
                 "cancelled critical read must not change the queue");
         check(!gate.playing(1000, 1024, 992, () -> true, gc) && gate.preloadWindow(1000) == 1,
                 "a single critical observation does not stop preloads");
-        check(gate.nextProbeAt(1000, false) == 7000, "limited interval");
+        check(gate.nextProbeAt(1000, Probe.COMPLETE) == 7000, "limited interval");
         check(!gate.playing(7000, 1024, 1008, () -> true, gc) && gate.preloadWindow(7000) == 0,
                 "severe but not critical on second read");
         check(gate.playing(8000, 1009, 1024, () -> true, gc), "first confirmed critical probe");
@@ -68,9 +74,38 @@ public final class PlaybackPressureTest {
                 "critical pressure respects the full cooldown");
     }
 
+    private static void cancelledCommit() {
+        for (int low : new int[]{961, 993, 1024}) {
+            PlaybackPressure gate = new PlaybackPressure();
+            AtomicInteger token = new AtomicInteger(), calls = new AtomicInteger();
+            gate.playing(0, low, low, () -> token.getAndIncrement() == 0, calls::incrementAndGet);
+            check(gate.preloadWindow(0) == 2 && gate.preloadWindow(12000) == 2,
+                    "cancelled probe changed the preload window");
+            gate.playing(7000, 993, 993, () -> true, calls::incrementAndGet);
+            check(calls.get() == 0, "cancelled probe counted toward sustained pressure");
+        }
+    }
+
+    private static void resumeAfterProbe() {
+        for (String[] sample : new String[][] {range(0, 400), null, range(0, 1024)}) {
+            PlaybackPressure gate = new PlaybackPressure();
+            AtomicInteger token = new AtomicInteger(), calls = new AtomicInteger();
+            check(!gate.check(0, () -> token.getAndIncrement() == 0, () -> sample, calls::incrementAndGet),
+                    "unexpected pause cleanup");
+            check(!gate.ready(1500), "pause reads should still be throttled");
+            check(gate.playing(1500, 1024, 1024, () -> true, calls::incrementAndGet),
+                    "pause probe without cleanup blocked critical playback cleanup");
+            check(!gate.playing(7500, 1024, 1024, () -> true, calls::incrementAndGet) &&
+                    !gate.ready(61499) && gate.ready(61500) && calls.get() == 1,
+                    "cooldowns start on actual cleanup");
+        }
+    }
+
     public static void main(String[] args) {
         activeStory();
         rapidSwipes();
+        cancelledCommit();
+        resumeAfterProbe();
         String[] full = range(0, 1024);
         check(!PlaybackPressure.crowded(null), "procfs unavailable");
         check(!PlaybackPressure.crowded(range(0, 992)), "temporary descriptor");

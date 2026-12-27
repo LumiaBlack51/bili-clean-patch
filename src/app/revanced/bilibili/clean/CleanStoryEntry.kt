@@ -11,43 +11,53 @@ import java.util.WeakHashMap
 /** An explicit Story entry is protected only while its owning screen exists. */
 @Keep
 object CleanStoryEntry {
-    private data class Selection(val aid: Long, val bvid: String?)
-    private val entries = WeakHashMap<Activity, Selection>()
+    internal data class Selection(val aid: Long, val bvid: String)
+    private class Entry(val selection: Selection?, var order: Long)
+    private val entries = WeakHashMap<Activity, Entry>()
+    private var order = 0L
     private val bv = Regex(bvPattern)
+
+    private fun parse(value: String, bvOnly: Boolean = false): Selection? {
+        val isBv = bv.matches(value)
+        if (bvOnly && !isBv) return null
+        val aid = if (isBv) bv2av(value) else value.removePrefix("av").toLongOrNull() ?: return null
+        if (aid <= 0L || aid >= (1L shl 51)) return null
+        val canonical = av2bv(aid)
+        if (isBv && canonical != value) return null
+        return Selection(aid, canonical)
+    }
 
     @JvmStatic fun entered(activity: Activity) {
         // Run before native onCreate can request or consume the first Story response.
         val selection = runCatching {
             val extras = activity.intent?.extras
             fun extra(key: String) = extras?.get(key)?.toString()?.trim().orEmpty()
-            val id = extra("id").ifEmpty { extra("avid").ifEmpty { extra("aid") } }
-            var aid = id.removePrefix("av").toLongOrNull()?.takeIf { it > 0 } ?: 0L
-            var bvid = id.takeIf { bv.matches(it) }
-                ?: if (aid == 0L) extra("bvid").takeIf { bv.matches(it) } else null
-            // Cached entry cards can carry the identity without separate route arguments.
-            if (aid == 0L && bvid == null) {
-                val item = extra("story_item").takeIf { it.isNotEmpty() }?.let { JSONObject(it) }
-                aid = item?.optJSONObject("player_args")?.optLong("aid")?.takeIf { it > 0 } ?: 0L
-                bvid = if (aid == 0L) item?.optString("bvid")?.takeIf { bv.matches(it) } else null
+            // Empty or placeholder route arguments must not mask a later valid ID.
+            for (key in listOf("id", "avid", "aid", "bvid")) {
+                parse(extra(key), bvOnly = key == "bvid")?.let { return@runCatching it }
             }
-            if (aid == 0L && bvid != null) aid = bv2av(bvid)
-            if (aid <= 0L) return@runCatching null
-            val canonicalBv = av2bv(aid)
-            if (bvid != null && canonicalBv != bvid) return@runCatching null
-            Selection(aid, canonicalBv)
+            // Cached entry cards can carry the identity without separate route arguments.
+            val item = extra("story_item").takeIf { it.isNotEmpty() }?.let { JSONObject(it) }
+                ?: return@runCatching null
+            item.optJSONObject("player_args")?.optLong("aid")?.let { parse(it.toString()) }
+                ?: parse(item.optString("bvid"), bvOnly = true)
         }.getOrNull()
-        synchronized(entries) {
-            entries.remove(activity)
-            if (selection != null) entries[activity] = selection
-        }
+        // A screen with no explicit route also shadows any older screen underneath.
+        synchronized(entries) { entries[activity] = Entry(selection, ++order) }
+    }
+
+    @JvmStatic fun resumed(activity: Activity) {
+        synchronized(entries) { entries[activity]?.order = ++order }
     }
 
     @JvmStatic fun leaving(activity: Activity) {
         synchronized(entries) { entries.remove(activity) }
     }
 
-    internal fun selections(): List<Pair<Long, String?>> = synchronized(entries) {
-        entries.entries.filter { !it.key.isFinishing && !it.key.isDestroyed }
-            .map { it.value.aid to it.value.bvid }
+    // The hooked getter has no Activity argument. Prefer the latest created/resumed
+    // Story screen, including the onCreate window before its first onResume.
+    internal fun selection(): Selection? = synchronized(entries) {
+        entries.entries.asSequence().filter { !it.key.isFinishing && !it.key.isDestroyed }
+            .maxByOrNull { it.value.order }?.value?.selection
     }
 }

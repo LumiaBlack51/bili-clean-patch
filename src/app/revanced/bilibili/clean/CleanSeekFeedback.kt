@@ -16,6 +16,9 @@ import androidx.annotation.Keep
 /** Drawing-only player overlay: never participates in touch dispatch. */
 @Keep
 class CleanSeekFeedback : Drawable(), View.OnAttachStateChangeListener, View.OnLayoutChangeListener {
+    companion object {
+        const val STEP_WINDOW = 1200L
+    }
     private val main = Handler(Looper.getMainLooper())
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val triangle = Path()
@@ -37,7 +40,7 @@ class CleanSeekFeedback : Drawable(), View.OnAttachStateChangeListener, View.OnL
     fun show(view: View, media: Any, delta: Long) {
         val now = SystemClock.uptimeMillis()
         val direction = delta > 0
-        val continuing = surface === view && player === media && forward == direction && now - lastStep <= 1200
+        val continuing = surface === view && player === media && forward == direction && now - lastStep <= STEP_WINDOW
         val total = if (continuing) seconds + 10 else 10
         if (surface !== view) {
             clear()

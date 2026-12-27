@@ -31,10 +31,13 @@ def verdict(rows, seconds, hold_final=0):
         if any(r["state"] != "PAUSED" or r["ms"] != tail[0]["ms"] for r in tail):
             return "hold_interrupted"
         rows = rows[:i]
-    held = rows[:-1] if first["state"] == "PLAYING" else rows[:-2]
-    if any(elapsed(a["time"], b["time"]) > 3.6 for a, b in zip(held, held[1:])):
+    # Include the last sample before each media key. Only a resume trial
+    # deliberately waits another 3 s between observing PLAYING and pausing.
+    playing = first["state"] == "PLAYING"
+    through_action = rows if playing else rows[:-1]
+    if any(elapsed(a["time"], b["time"]) > 3.6 for a, b in zip(through_action, through_action[1:])):
         return "sampling_gap"
-    if first["state"] == "PLAYING":
+    if playing:
         if (all(r["state"] == "PLAYING" for r in rows[:-1]) and
                 rows[-1]["state"] == "PAUSED" and
                 elapsed(first["time"], rows[-2]["time"]) >= seconds - .5 and
@@ -42,6 +45,8 @@ def verdict(rows, seconds, hold_final=0):
             return "played"
         return "incomplete"
     resumed, end = rows[-2:]
+    if elapsed(resumed["time"], end["time"]) > 3 + 3.6:
+        return "sampling_gap"
     if (first["state"] != "PAUSED" or int(first["ms"]) < 0 or
             any(r["state"] != "PAUSED" or r["ms"] != first["ms"] for r in rows[:-2]) or
             elapsed(first["time"], rows[-3]["time"]) < seconds - .5 or
